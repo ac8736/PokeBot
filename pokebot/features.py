@@ -4,8 +4,8 @@ Battle encoder: turns a poke-env battle into a fixed-length feature vector.
 Layout of the vector from encode_battle (142 floats):
 
     Section    Size      Contents
-    our_team   6 x 10    Our 6 Pokémon, in team order
-    opp_team   6 x 10    The opponent's Pokémon, in the order they were revealed
+    our_team   6 x 10    Our 6 Pokémon, in slots.team_slots order
+    opp_team   6 x 10    The opponent's Pokémon, in slots.opponent_slots order
     moves      4 x 3     Our active Pokémon's 4 moves
     weather    9         One-hot over poke-env's Weather enum
     turn       1         Current turn number (not scaled)
@@ -28,22 +28,22 @@ Each move takes 3 slots:
     1      type index (poke-env's PokemonType value: BUG = 1 ... STELLAR = 20)
     2      PP fraction (current PP / max PP)
 
-Move order comes from slots.move_slots, so move feature i always describes
-action i. Empty move slots are all zeros (type index 0 = no move), and the
+Row and move order come from pokebot.slots, so move feature i always describes
+action i and our_team row i the Pokémon switch action 8+i switches to. Empty move slots are all zeros (type index 0 = no move), and the
 weather section is all zeros when there's no weather.
 """
 
 import numpy as np
 from poke_env.battle import AbstractBattle, Move, Pokemon, Status, Weather
 
-from pokebot.slots import NUM_MOVE_SLOTS, move_slots
+from pokebot.slots import NUM_MOVE_SLOTS, NUM_TEAM_SLOTS, move_slots, opponent_slots, team_slots
 
 #Constants
 #FNT is left out since fainting has its own flag
 STATUSES = [Status.BRN, Status.FRZ, Status.PAR, Status.PSN, Status.SLP, Status.TOX]
 WEATHERS = list(Weather)
 
-TEAM_SIZE = 6
+TEAM_SIZE = NUM_TEAM_SLOTS
 NUM_MOVES = NUM_MOVE_SLOTS
 POKEMON_FEATURES = 3 + len(STATUSES) + 1  #hp, fainted, active, statuses, revealed
 MOVE_FEATURES = 3  #base power, type index, PP fraction
@@ -81,11 +81,12 @@ def _encode_pokemon(pokemon: Pokemon) -> list[float]:
     return features
 
 
-def _encode_team(team: dict[str, Pokemon]) -> np.ndarray:
-    """Encode up to 6 Pokémon. Unrevealed slots stay all zeros."""
+def _encode_team(slots: list[Pokemon | None]) -> np.ndarray:
+    """Encode the 6 team slots from pokebot.slots. Empty or unrevealed slots stay all zeros."""
     out = np.zeros((TEAM_SIZE, POKEMON_FEATURES), dtype=np.float32)
-    for i, pokemon in enumerate(list(team.values())[:TEAM_SIZE]):
-        out[i] = _encode_pokemon(pokemon)
+    for i, pokemon in enumerate(slots):
+        if pokemon is not None:
+            out[i] = _encode_pokemon(pokemon)
     return out.flatten()
 
 
@@ -122,8 +123,8 @@ def encode_battle(battle: AbstractBattle) -> tuple[np.ndarray, dict[str, slice]]
         Section name -> slice, so vector[slices["moves"]] gives just the move features.
     """
     vector = np.concatenate([
-        _encode_team(battle.team),
-        _encode_team(battle.opponent_team),
+        _encode_team(team_slots(battle)),
+        _encode_team(opponent_slots(battle)),
         _encode_moves(move_slots(battle)),
         _encode_weather(battle),
         np.array([battle.turn], dtype=np.float32),

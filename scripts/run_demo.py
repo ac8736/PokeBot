@@ -33,6 +33,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from pokebot.accounts import unique_account  # noqa: E402
 from pokebot.player import PokeBotPlayer  # noqa: E402
+from pokebot.teams import DEFAULT_TEAMS, load_team  # noqa: E402
 
 #Constants
 OPPONENTS = {
@@ -40,12 +41,6 @@ OPPONENTS = {
     "maxpower": MaxBasePowerPlayer,
     "heuristic": SimpleHeuristicsPlayer,
 }
-
-#Team used for each format when --team isn't given
-DEFAULT_TEAMS = {
-    "gen9ou": PROJECT_ROOT / "teams" / "sample_gen9ou.txt",
-}
-
 
 #Arguments
 def parse_args() -> argparse.Namespace:
@@ -81,28 +76,6 @@ def parse_args() -> argparse.Namespace:
 
 
 #Teams
-def load_team(path: Path) -> str:
-    """
-    Read a team in Showdown export format from *path*.
-
-    Some exports put gender on its own line ("Gender: M"), but poke-env only
-    understands it in the name line ("Gliscor (M) @ Toxic Orb") and otherwise
-    reads "Gender: M" as a Pokémon called "genderm", so it gets moved there.
-    """
-    pokemon_blocks = []
-    #utf-8-sig also strips the invisible marker Notepad can add at the start
-    for block in path.read_text(encoding="utf-8-sig").strip().split("\n\n"):
-        lines = block.strip().splitlines()
-        gender_lines = [line for line in lines if line.startswith("Gender: ")]
-        if gender_lines:
-            lines.remove(gender_lines[0])
-            gender = gender_lines[0].removeprefix("Gender: ").strip()
-            name, at, item = lines[0].partition(" @ ")
-            lines[0] = f"{name} ({gender}){at}{item}"
-        pokemon_blocks.append("\n".join(lines))
-    return "\n\n".join(pokemon_blocks)
-
-
 class TeamRejectedWatcher(logging.Handler):
     """
     Notices when the server rejects a team.

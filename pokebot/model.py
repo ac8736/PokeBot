@@ -6,7 +6,7 @@ the weights stay random (PyTorch's default init), so the agent's choices are
 basically random among legal actions.
 
     obs (input_dim) -> Linear 512 -> ReLU -> Linear 256 -> ReLU
-                         |-> policy head: Linear 13 (one logit per action)
+                         |-> policy head: Linear 14 (one logit per action)
                          |-> value head:  Linear 1 -> tanh (-1 = losing, +1 = winning)
 """
 
@@ -20,7 +20,7 @@ from pokebot.actions import NUM_ACTIONS
 #Network
 class PolicyValueNet(nn.Module):
     """
-    MLP with a shared body and two heads: 13 action logits and a value in [-1, 1].
+    MLP with a shared body and two heads: 14 action logits and a value in [-1, 1].
     """
 
     def __init__(self, input_dim: int):
@@ -39,7 +39,7 @@ class PolicyValueNet(nn.Module):
         """
         Return (logits, value) for a batch of observations.
 
-        *obs* is (batch, input_dim). Logits come out as (batch, 13) and value as
+        *obs* is (batch, input_dim). Logits come out as (batch, 14) and value as
         (batch,), squashed into [-1, 1] by tanh.
         """
         hidden = self.body(obs)
@@ -63,9 +63,9 @@ def act(
     Returns
     -------
     action : int
-        The chosen action number (0-12).
+        The chosen action number (0-13).
     probs : np.ndarray
-        All 13 action probabilities.
+        All 14 action probabilities.
     value : float
         The network's estimate of how good the position is, in [-1, 1].
     """

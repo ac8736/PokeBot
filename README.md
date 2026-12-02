@@ -5,15 +5,18 @@
 | Path                       | Description                                                                                       |
 | -------------------------- | ------------------------------------------------------------------------------------------------- |
 | `pokebot/accounts.py`      | `unique_account()`, which gives every run fresh Showdown usernames with a random suffix           |
-| `pokebot/slots.py`         | Fixed move-slot and bench-slot order shared by the features and the action space                  |
+| `pokebot/slots.py`         | Fixed move, team and opponent slot orders shared by the features and the action space            |
 | `pokebot/features.py`      | `encode_battle()`, which turns a battle into a fixed 142-float vector plus named slices           |
-| `pokebot/actions.py`       | 13-action space: `legal_action_mask()`, `action_to_order()` and `action_name()`                   |
-| `pokebot/model.py`         | `PolicyValueNet` (MLP 512 → 256, 13 policy logits, tanh value) and `act()`                        |
+| `pokebot/actions.py`       | 14-action space: `legal_action_mask()`, `action_to_order()` and `action_name()`                   |
+| `pokebot/model.py`         | `PolicyValueNet` (MLP 512 → 256, 14 policy logits, tanh value) and `act()`                        |
+| `pokebot/teams.py`         | `load_team()` for Showdown team files, and the default team per format                            |
 | `pokebot/player.py`        | `PokeBotPlayer`, a poke-env `Player` driven by the network, with verbose logs and decision timing |
 | `scripts/run_demo.py`      | The demo: PokeBot vs one of poke-env's bots, with a summary at the end                            |
 | `scripts/check_env.py`     | Checks the Python environment (package versions, GPU)                                             |
 | `scripts/smoke_test.py`    | One battle between two built-in poke-env bots, to check the server works                          |
-| `scripts/test_actions.py`  | Checks the action mask and action-to-order mapping over 3 battles                                 |
+| `scripts/test_actions.py`  | Checks the action mask, action-to-order mapping and slot orders over 3 battles                    |
+| `scripts/bc/download.py`   | Downloads the PokéChamp dataset and keeps one format (gen9ou) for behavior cloning                |
+| `docs/BC_PLAN.md`          | Plan for behavior cloning                                                                         |
 | `scripts/start_server.ps1` | Sets up and starts the local Showdown server (Windows PowerShell)                                 |
 | `scripts/start_server.sh`  | Sets up and starts the local Showdown server (Mac/Linux)                                          |
 | `teams/sample_gen9ou.txt`  | Default Gen 9 OU team                                                                             |
@@ -113,13 +116,13 @@ Team: C:\Users\Kazi\Desktop\PokeBot\teams\sample_gen9ou.txt
 Network on: cpu
 --- Turn 1 ---
 State vector: shape (142,)
-Legal mask:   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+Legal mask:   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1]
 Top actions:
-   0    9.1%  Dark Pulse
-   6    8.8%  Knock Off + Tera
-   8    8.4%  Switch -> Gliscor
-Value:        +0.018
-Chosen:       8    8.4%  Switch -> Gliscor  (sampled)
+   6    9.9%  Spikes + Tera
+   0    9.8%  Earthquake
+   5    8.9%  Protect + Tera
+Value:        -0.191
+Chosen:       6    9.9%  Spikes + Tera  (sampled)
 Decision:     3.9 ms
 ...
 
@@ -132,7 +135,8 @@ Avg ms / decision: 0.49 (175 decisions)
 
 How to read it:
 
-- Actions are numbered 0–12: 0–3 use a move, 4–7 use a move and Terastallize, 8–12 switch
+- Actions are numbered 0–13: 0–3 use a move, 4–7 use a move and Terastallize, 8–13 switch to one of the 6 team slots
+- Moves are sorted by move id and the team by species, so an action always means the same move or Pokémon. Above, Gliscor is out and its switch action (11) is masked
 - `Value` is the network's guess at who's winning, from -1 to +1. With random weights it doesn't mean anything yet
 - On the GPU the first decision takes ~150 ms (one-time setup) and pulls up the average in short runs
 
@@ -144,7 +148,7 @@ Start the server first. `check_env.py` is the only one that doesn't need it.
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | `scripts/check_env.py`    | Python, poke-env, torch and numpy versions, whether torch sees a GPU, and that a small tensor op works               | `python scripts/check_env.py`    |
 | `scripts/smoke_test.py`   | The server and poke-env work: one `gen9randombattle` between `RandomPlayer` and `MaxBasePowerPlayer`, prints the winner and turn count | `python scripts/smoke_test.py`   |
-| `scripts/test_actions.py` | Action mask and action-to-order mapping: 3 battles of random legal actions, every order checked, fails if Showdown rejects one | `python scripts/test_actions.py` |
+| `scripts/test_actions.py` | Action mask, action-to-order mapping and slot orders: 3 `gen9ou` battles with the sample team, random legal actions, every order checked, fails if Showdown rejects one or a slot moves. `--format gen9randombattle` tests random battles | `python scripts/test_actions.py` |
 
 `test_actions.py` ends with `All chosen actions mapped to legal orders.` when it passes.
 
