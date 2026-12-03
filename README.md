@@ -24,11 +24,18 @@
 | `pokebot/bc/extract.py`    | Finds each decision in a log and turns it into a training example (state, legal actions, label)   |
 | `scripts/bc/build_dataset.py` | Builds the behavior cloning shards in `data/bc/` from the filtered battles                     |
 | `scripts/bc/spot_check.py` | Shows extracted decisions next to the log; `--verify` checks every label against the log          |
-| `docs/BC_PLAN.md`          | Plan for behavior cloning                                                                         |
+| `pokebot/bc/dataset.py`    | Loads the shards for training (with rating filters) and the own-team hiding augmentation           |
+| `scripts/bc_train.py`      | Trains the network on the shards (behavior cloning), writes `checkpoints/bc/<run>/`               |
+| `scripts/bc_eval.py`       | Offline evaluation: action accuracy and value metrics of checkpoints against three baselines      |
+| `scripts/bc_play.py`       | Online evaluation: win rates against poke-env's bots or another checkpoint; can save HTML replays |
+| `docs/BC_PLAN.md`          | Plan for behavior cloning, with status and results                                                |
+| `docs/HANDOFF.md`          | Handoff guide: clean-machine setup, data, training, evaluation, and a starting plan for PPO       |
 | `scripts/start_server.ps1` | Sets up and starts the local Showdown server (Windows PowerShell)                                 |
 | `scripts/start_server.sh`  | Sets up and starts the local Showdown server (Mac/Linux)                                          |
 | `teams/sample_gen9ou.txt`  | Default Gen 9 OU team                                                                             |
 | `teams/weather_screens_gen9ou.txt` | Second OU team (rain, sand, terrain, screens), used by the parity test                   |
+| `teams/bulky_offense_gen9ou.txt` | Third OU team (Great Tusk, Iron Valiant, Raging Bolt, ...), used by `bc_play.py`           |
+| `teams/balance_gen9ou.txt` | Fourth OU team (Toxapex, Garganacl, Blissey, Dondozo, ...), used by `bc_play.py`                   |
 | `pokemon-showdown/`        | Local Showdown server, cloned by the start script on first run (not committed)                    |
 | `SETUP.md`                 | Longer setup walkthrough                                                                          |
 | `requirements.txt`         | Python dependencies                                                                               |
@@ -37,13 +44,13 @@
 
 PokeBot is a reinforcement learning agent for Pokémon Showdown's Gen 9 OU format, built on [poke-env](https://github.com/hsahovic/poke-env) and playing against a local Showdown server. The full project will train a policy/value network with behavior cloning and then PPO.
 
-**Note:** This demo uses an **untrained network with random weights**. It runs the whole pipeline end to end (state encoding, legal action masking, network, Showdown orders), but it doesn't play well yet.
+**Note:** Without `--checkpoint` the demo uses an **untrained network with random weights**, which runs the whole pipeline end to end but doesn't play well. A behavior cloning checkpoint (trained on human Gen 9 OU ladder games, see [docs/BC_PLAN.md](docs/BC_PLAN.md)) picks the human's action 62.7% of the time on held-out games and beats `SimpleHeuristicsPlayer` about 94% of the time. Checkpoints aren't in git; train one with the steps in the Behavior Cloning section below.
 
 # Instructions
 
 ## Requirements
 
-- Python 3.10+ (tested on 3.12)
+- Python 3.10+ (behavior cloning tested on 3.14; the demo also on 3.12)
 - Node.js, which runs the Showdown server (tested on v22). Check with `node --version`
 - Git
 
@@ -70,9 +77,9 @@ Run everything from the repo root. [SETUP.md](SETUP.md) has a longer walkthrough
    pip install -r requirements.txt
    ```
 5. Check the environment with `python scripts/check_env.py`. It should print the Python, poke-env, torch and numpy versions and whether torch can see a GPU
-6. (Optional, NVIDIA GPU) `requirements.txt` installs the CPU build of torch. For the GPU build, run the line below (CUDA 13.4 build, so your driver has to support it; see [pytorch.org](https://pytorch.org/get-started/locally/) for other versions)
+6. (Optional, NVIDIA GPU) `requirements.txt` installs the CPU build of torch. For the GPU build, run the line below (CUDA 13.2 build, tested on an RTX 5070 with driver 610.88; see [pytorch.org](https://pytorch.org/get-started/locally/) for other versions). `--force-reinstall` matters: without it pip keeps the CPU build, since the version number is the same
    ```
-   python -m pip install --force-reinstall --no-deps torch==2.15.0 --index-url https://download.pytorch.org/whl/cu134
+   python -m pip install --force-reinstall --no-deps torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
    ```
 
 ## Starting the server
@@ -100,6 +107,7 @@ python scripts/run_demo.py
 | `--team`      | Showdown team file, used by **both** players                                                                | `teams/sample_gen9ou.txt` for `gen9ou`, required for other non-random formats   |
 | `--verbose`   | Print every decision of the **first** battle                                                                | off                                                                             |
 | `--greedy`    | Always pick the most likely legal action instead of sampling                                                | off                                                                             |
+| `--checkpoint` | Trained weights to play with, e.g. `checkpoints/bc/v3-preview/best.pt`                                     | random weights                                                                  |
 | `--device`    | Where to run the network: `auto`, `cpu` or `cuda`. `auto` uses the GPU if there is one                       | `auto`                                                                          |
 
 Examples:
@@ -114,6 +122,21 @@ python scripts/run_demo.py --format gen9ou --opponent heuristic --n-battles 1 --
 # Random battles vs the max-power bot, always taking the top action
 python scripts/run_demo.py --opponent maxpower --n-battles 5 --greedy
 ```
+
+# Behavior Cloning
+
+Trains the network to copy human Gen 9 OU ladder players, from the [PokéChamp dataset](https://huggingface.co/datasets/milkkarten/pokechamp). [docs/BC_PLAN.md](docs/BC_PLAN.md) has the details and results. With the venv active (only the last step needs the server):
+
+```
+python scripts/bc/download.py --delete-shards          # ~5 min, keeps ~813 MB of gen9ou battles in data/raw/
+python scripts/bc/build_dataset.py                     # ~5 min on 16 cores, ~390 MB of shards in data/bc/gen9ou/
+python scripts/bc_train.py --run my-run                # ~15-20 min on an RTX 5070, checkpoints/bc/my-run/best.pt
+python scripts/bc_eval.py checkpoints/bc/my-run/best.pt   # accuracy on val against three baselines
+python scripts/bc_play.py checkpoints/bc/my-run/best.pt   # win rates against the three poke-env bots (~2 min)
+```
+
+- `bc_play.py --save-replays` saves each battle as an HTML replay to open in a browser; `--opponents path/to/other/best.pt` plays two checkpoints head to head
+- `bc_eval.py --split test` scores the test split. Use it once, for the final number
 
 # Example Output
 
@@ -159,6 +182,8 @@ Start the server first. `check_env.py` is the only one that doesn't need it.
 | `scripts/smoke_test.py`   | The server and poke-env work: one `gen9randombattle` between `RandomPlayer` and `MaxBasePowerPlayer`, prints the winner and turn count | `python scripts/smoke_test.py`   |
 | `scripts/test_actions.py` | Action mask, action-to-order mapping and slot orders: 3 `gen9ou` battles with the sample team, random legal actions, every order checked, fails if Showdown rejects one or a slot moves. `--format gen9randombattle` tests random battles | `python scripts/test_actions.py` |
 | `scripts/test_parity.py`  | Live and replayed encodings match: 20 `gen9ou` battles, each replayed from the server's log the way the dataset's logs are, compared feature by feature every turn | `python scripts/test_parity.py` |
+| `scripts/bc/check_replay.py` | Dataset logs replay through poke-env (no server needed): failures by reason | `python scripts/bc/check_replay.py --n 1000` |
+| `scripts/bc/spot_check.py` | Every extracted training label matches the log (no server needed) | `python scripts/bc/spot_check.py --verify --n 2000` |
 
 `test_actions.py` ends with `All chosen actions mapped to legal orders.` when it passes.
 
@@ -178,6 +203,7 @@ Start the server first. `check_env.py` is the only one that doesn't need it.
 | `python` opens the Microsoft Store or says "Python was not found" (Windows)              | Create the venv with `py -m venv .venv`. Once the venv is active, `python` works                                                                                      |
 | `pip install` fails with `No such file or directory ... torch\include\...` and a Long Path hint | The repo's folder path is too long for torch's files. Clone it somewhere shorter (e.g. `C:\Users\<you>\PokeBot`) or enable Windows long paths                   |
 | `check_env.py` says `GPU: no` on an NVIDIA machine                                       | That's the CPU build of torch. See setup step 6                                                                                                                       |
+| `import torch` fails with `No module named 'torch.torch_version'`, or the server crashes with `spawn EFTYPE` / `Cannot find module` | An install was cut off partway, often by OneDrive syncing the folder during it. Reinstall (torch: setup step 6; server: delete `pokemon-showdown/node_modules` and run `npm ci` there), and keep the repo outside OneDrive |
 | `--device cuda` gives "torch can't see a GPU"                                            | Same as above, or there's no NVIDIA GPU. Use `--device cpu` or `auto`                                                                                                 |
 | `Error: the server rejected the team.`                                                   | Fix the lines in the team file that the reasons below the error point to                                                                                              |
 | A battle crashed mid-run                                                                 | Just run the script again. Every run logs in with new usernames (e.g. `PokeBot-a83b`), so a leftover battle can't block it. The old battle stays open on the server until it restarts |

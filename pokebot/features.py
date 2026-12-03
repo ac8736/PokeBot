@@ -1,5 +1,9 @@
 """
-Battle encoder (v2): turns a poke-env battle into fixed-shape arrays.
+Battle encoder (v3): turns a poke-env battle into fixed-shape arrays.
+
+v3 adds team preview: an opponent that hasn't come out yet shows its previewed
+species (sets unknown, full HP) with revealed = 0, as a player sees it. In v2
+those rows were all zeros.
 
 encode_battle returns a dict of arrays. Names, items, moves and so on are
 integer ids (pokebot.vocab) that the network looks up in embedding tables;
@@ -8,7 +12,7 @@ everything else is floats scaled to about [-1, 1].
     Key           Shape      Contents
     pokemon_cat   (12, 8)    ids per Pokémon: species, item, ability, Tera
                              type, then 4 move ids sorted by id
-    pokemon_num   (12, 29)   numbers per Pokémon (POKEMON_NUM below)
+    pokemon_num   (12, 30)   numbers per Pokémon (POKEMON_NUM below)
     moves_cat     (4, 2)     our active Pokémon's move slots: move id, move type
     moves_num     (4, 10)    numbers per move slot (MOVE_NUM below)
     field_num     (49,)      weather, terrain, both sides' conditions, ...
@@ -41,10 +45,17 @@ from poke_env.battle import (
 from poke_env.data import GenData
 
 from pokebot import vocab
-from pokebot.slots import NUM_MOVE_SLOTS, NUM_TEAM_SLOTS, move_slots, opponent_slots, team_slots
+from pokebot.slots import (
+    NUM_MOVE_SLOTS,
+    NUM_TEAM_SLOTS,
+    move_slots,
+    opponent_preview_slots,
+    opponent_slots,
+    team_slots,
+)
 
 #Constants
-ENCODER_VERSION = 2
+ENCODER_VERSION = 3
 
 MOVES_PER_POKEMON = 4
 NUM_POKEMON = 2 * NUM_TEAM_SLOTS  #12
@@ -72,7 +83,7 @@ UNKNOWN_ITEM = GenData.UNKNOWN_ITEM
 #Column names, so slices and the parity test can refer to features by name
 POKEMON_CAT = ["species", "item", "ability", "tera_type"] + [f"move{i}" for i in range(MOVES_PER_POKEMON)]
 POKEMON_NUM = (
-    ["hp", "fainted", "active", "present", "terastallized",
+    ["hp", "fainted", "active", "present", "revealed", "terastallized",
      "item_known", "ability_known", "moves_known"]
     + [f"status_{s.name.lower()}" for s in STATUSES]
     + [f"boost_{b}" for b in BOOSTS]
@@ -157,6 +168,7 @@ def _encode_pokemon(pokemon: Pokemon) -> tuple[list[int], list[float]]:
         float(pokemon.fainted),
         float(pokemon.active),
         1.0,  #present: this slot holds a Pokémon we've seen
+        1.0,  #revealed: it has been on the field (see _encode_previewed)
         float(pokemon.is_terastallized),
         float(pokemon.item != UNKNOWN_ITEM),
         float(bool(pokemon.ability)),
@@ -165,6 +177,20 @@ def _encode_pokemon(pokemon: Pokemon) -> tuple[list[int], list[float]]:
     num += [float(pokemon.status == status) for status in STATUSES]
     num += [pokemon.boosts.get(b, 0) / 6 for b in BOOSTS]
     num += [float(effect in pokemon.effects) for effect in EFFECTS]
+    return cat, num
+
+
+def _encode_previewed(pokemon: Pokemon) -> tuple[list[int], list[float]]:
+    """
+    Ids and numbers for an opponent known only from team preview.
+
+    Only the species is known. It hasn't been on the field, so it's at full HP
+    with no status, boosts or effects.
+    """
+    cat = [vocab.lookup("species", pokemon.species)] + [vocab.UNKNOWN] * (len(POKEMON_CAT) - 1)
+    num = [0.0] * len(POKEMON_NUM)
+    num[POKEMON_NUM.index("hp")] = 1.0
+    num[POKEMON_NUM.index("present")] = 1.0
     return cat, num
 
 
@@ -207,11 +233,15 @@ def encode_battle(battle: AbstractBattle, forced_switch: bool | None = None) -> 
         forced_switch = bool(battle.force_switch)
     out = {key: np.zeros(shape, dtype=DTYPES[key]) for key, shape in SHAPES.items()}
 
-    #Empty or unrevealed slots stay all zeros (species NONE, present 0)
+    #Unrevealed opponents show their team preview species; empty slots stay
+    #all zeros (species NONE, present 0)
     slots = team_slots(battle) + opponent_slots(battle)
-    for i, pokemon in enumerate(slots):
+    preview = [None] * NUM_TEAM_SLOTS + opponent_preview_slots(battle)
+    for i, (pokemon, previewed) in enumerate(zip(slots, preview)):
         if pokemon is not None:
             out["pokemon_cat"][i], out["pokemon_num"][i] = _encode_pokemon(pokemon)
+        elif previewed is not None:
+            out["pokemon_cat"][i], out["pokemon_num"][i] = _encode_previewed(previewed)
 
     user, target = battle.active_pokemon, battle.opponent_active_pokemon
     for i, move in enumerate(move_slots(battle)):

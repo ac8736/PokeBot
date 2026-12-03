@@ -31,7 +31,6 @@ Run from the repo root with the venv active:
 """
 
 import argparse
-import hashlib
 import json
 import os
 import sys
@@ -50,7 +49,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 #Lets this script import the pokebot package from the repo root
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from pokebot import features  # noqa: E402
+from pokebot import features, vocab  # noqa: E402
 from pokebot.bc.extract import KINDS, SKIP_REASONS, extract_side  # noqa: E402
 from pokebot.bc.replay import (  # noqa: E402
     ROLES,
@@ -61,7 +60,6 @@ from pokebot.bc.replay import (  # noqa: E402
     read_info,
     side_skip_reason,
 )
-from pokebot.vocab import VOCAB_PATH  # noqa: E402
 
 #Constants
 ELO_BUCKETS = ["1000-1199", "1200-1399", "1400-1599", "1600-1799", "1800+"]
@@ -226,7 +224,7 @@ def main():
 
     meta = {
         "encoder_version": features.ENCODER_VERSION,
-        "vocab_sha256": hashlib.sha256(VOCAB_PATH.read_bytes()).hexdigest(),
+        "vocab_sha256": vocab.sha256(),
         "columns": {
             "pokemon_cat": features.POKEMON_CAT, "pokemon_num": features.POKEMON_NUM,
             "moves_cat": features.MOVES_CAT, "moves_num": features.MOVE_NUM,

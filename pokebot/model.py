@@ -124,6 +124,38 @@ def to_tensors(obs: dict[str, np.ndarray], device, batch: bool = True) -> dict[s
     return {key: t.unsqueeze(0) for key, t in tensors.items()} if batch else tensors
 
 
+#Checkpoints
+def save_checkpoint(path, net: PolicyValueNet, **extra):
+    """Save *net*'s weights with the encoder version and vocab hash they were trained on."""
+    from pokebot.features import ENCODER_VERSION
+    state = {
+        "model": net.state_dict(),
+        "encoder_version": ENCODER_VERSION,
+        "vocab_sha256": vocab.sha256(),
+        **extra,
+    }
+    torch.save(state, path)
+
+
+def load_checkpoint(path, device="cpu") -> tuple[PolicyValueNet, dict]:
+    """
+    A PolicyValueNet with the weights in *path*, in eval mode, plus the whole checkpoint.
+
+    Raises if the checkpoint was trained with another encoder version or vocab.
+    """
+    from pokebot.features import ENCODER_VERSION
+    state = torch.load(path, map_location=device, weights_only=False)
+    if state["encoder_version"] != ENCODER_VERSION:
+        raise ValueError(f"{path} was trained on encoder v{state['encoder_version']}, "
+                         f"the code is v{ENCODER_VERSION}.")
+    if state["vocab_sha256"] != vocab.sha256():
+        raise ValueError(f"{path} was trained with a different vocab.json.")
+    net = PolicyValueNet().to(device)
+    net.load_state_dict(state["model"])
+    net.eval()
+    return net, state
+
+
 #Acting
 @torch.no_grad()  #acting only, no training, so skip gradient tracking
 def act(

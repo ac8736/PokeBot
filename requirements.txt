@@ -1,6 +1,8 @@
-poke-env
-torch
-numpy
-polars
-huggingface_hub
-tqdm
+# Tested on Python 3.14 (Windows 11, RTX 5070). This installs the CPU build of torch;
+# for an NVIDIA GPU, reinstall it from the CUDA index afterwards (README setup step 6).
+poke-env==0.17.0
+torch==2.15.0
+numpy==2.5.5
+polars==2.2.0
+huggingface_hub==2.5.0
+tqdm==4.70.1

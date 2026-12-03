@@ -12,8 +12,9 @@ same code works in live play and when replaying logs for behavior cloning:
     Our team  sorted by base species (the server reorders the team on every
               switch, and replays only show team preview order)
     Opponent  sorted by base species from team preview, with each slot filled
-              once that Pokémon is revealed. Without team preview (random
-              battles) it falls back to the order they were revealed
+              once that Pokémon is revealed (until then the encoder shows only
+              its previewed species). Without team preview (random battles)
+              it falls back to the order they were revealed
 
 Base species is used instead of species so formes that change mid-battle
 (Zamazenta-Crowned, Ogerpon's Tera formes, ...) keep their slot. Species
@@ -82,4 +83,17 @@ def opponent_slots(battle: AbstractBattle) -> list[Pokemon | None]:
     by_species = {species_key(p): p for p in revealed}
     order = sorted({species_key(p) for p in preview})[:NUM_TEAM_SLOTS]
     slots = [by_species.get(key) for key in order]
+    return slots + [None] * (NUM_TEAM_SLOTS - len(slots))
+
+
+def opponent_preview_slots(battle: AbstractBattle) -> list[Pokemon | None]:
+    """
+    The opponent's team preview Pokémon in opponent_slots order, padded with None to 6.
+
+    Team preview shows both players all 6 species before turn 1 (no sets, no
+    lead), so a slot whose Pokémon hasn't come out yet still has a known
+    species. All None without team preview (random battles).
+    """
+    by_species = {species_key(p): p for p in battle.teampreview_opponent_team}
+    slots = [by_species[key] for key in sorted(by_species)][:NUM_TEAM_SLOTS]
     return slots + [None] * (NUM_TEAM_SLOTS - len(slots))

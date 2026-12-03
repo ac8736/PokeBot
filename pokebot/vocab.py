@@ -9,6 +9,7 @@ and committed, so ids never change under a trained network). In every table:
                   unrevealed item), or a name missing from the table
 """
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -28,6 +29,18 @@ _INDEX: dict[str, dict[str, int]] = {
 
 #Size of each table, for nn.Embedding
 SIZES: dict[str, int] = {name: len(keys) for name, keys in _TABLES.items()}
+
+
+#Versions
+def sha256() -> str:
+    """
+    Hash of the vocab tables, stored with shards and checkpoints.
+
+    Hashes the parsed tables, not the file's bytes, so line endings (git turns
+    LF into CRLF on Windows) don't change it.
+    """
+    canonical = json.dumps(_TABLES, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
 
 
 #Lookups
