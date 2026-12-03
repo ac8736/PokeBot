@@ -43,7 +43,7 @@ from pokebot.actions import (  # noqa: E402
     action_to_order,
     legal_action_mask,
 )
-from pokebot.features import FEATURE_SIZE, encode_battle  # noqa: E402
+from pokebot.features import SHAPES, encode_battle  # noqa: E402
 from pokebot.slots import move_slots, opponent_slots, species_key, team_slots  # noqa: E402
 from pokebot.teams import DEFAULT_TEAMS, load_team  # noqa: E402
 
@@ -111,8 +111,10 @@ class RandomMaskPlayer(Player):
                 f"{len(battle.opponent_team)} opponents revealed, {placed} placed in slots"
             )
 
-        obs, _ = encode_battle(battle)
-        assert obs.shape == (FEATURE_SIZE,)
+        obs = encode_battle(battle)
+        for key, shape in SHAPES.items():
+            assert obs[key].shape == shape, f"{key} has shape {obs[key].shape}, expected {shape}"
+            assert np.isfinite(obs[key]).all(), f"{key} has NaN or inf"
 
     def choose_and_check(self, battle):
         """Pick a random legal action for *battle* and assert its order is legal."""

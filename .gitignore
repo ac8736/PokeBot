@@ -223,5 +223,5 @@ __marimo__/
 pokemon-showdown/
 
 # Behavior cloning data and checkpoints (scripts/bc/download.py, training runs)
-data/
-checkpoints/
+/data/
+/checkpoints/

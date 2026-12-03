@@ -6,9 +6,10 @@
 | -------------------------- | ------------------------------------------------------------------------------------------------- |
 | `pokebot/accounts.py`      | `unique_account()`, which gives every run fresh Showdown usernames with a random suffix           |
 | `pokebot/slots.py`         | Fixed move, team and opponent slot orders shared by the features and the action space            |
-| `pokebot/features.py`      | `encode_battle()`, which turns a battle into a fixed 142-float vector plus named slices           |
+| `pokebot/features.py`      | `encode_battle()`, which turns a battle into id arrays (for embeddings) and number arrays         |
+| `pokebot/vocab.py`         | Fixed ids for species, moves, items, abilities and types, from `pokebot/data/vocab.json`          |
 | `pokebot/actions.py`       | 14-action space: `legal_action_mask()`, `action_to_order()` and `action_name()`                   |
-| `pokebot/model.py`         | `PolicyValueNet` (MLP 512 → 256, 14 policy logits, tanh value) and `act()`                        |
+| `pokebot/model.py`         | `PolicyValueNet` (embeddings, Pokémon and move encoders, 14 policy logits, tanh value) and `act()` |
 | `pokebot/teams.py`         | `load_team()` for Showdown team files, and the default team per format                            |
 | `pokebot/player.py`        | `PokeBotPlayer`, a poke-env `Player` driven by the network, with verbose logs and decision timing |
 | `scripts/run_demo.py`      | The demo: PokeBot vs one of poke-env's bots, with a summary at the end                            |
@@ -16,10 +17,18 @@
 | `scripts/smoke_test.py`    | One battle between two built-in poke-env bots, to check the server works                          |
 | `scripts/test_actions.py`  | Checks the action mask, action-to-order mapping and slot orders over 3 battles                    |
 | `scripts/bc/download.py`   | Downloads the PokéChamp dataset and keeps one format (gen9ou) for behavior cloning                |
+| `scripts/bc/build_vocab.py` | Rebuilds `pokebot/data/vocab.json` (only when starting fresh: it changes the ids)               |
+| `scripts/test_parity.py`   | Checks live battles and their replayed logs encode identically                                    |
+| `scripts/bc/check_replay.py` | Replays sample battles from both sides and reports failures by reason                           |
+| `pokebot/bc/replay.py`     | Cleans PokéChamp logs and replays them through poke-env from either side, with our team filled in |
+| `pokebot/bc/extract.py`    | Finds each decision in a log and turns it into a training example (state, legal actions, label)   |
+| `scripts/bc/build_dataset.py` | Builds the behavior cloning shards in `data/bc/` from the filtered battles                     |
+| `scripts/bc/spot_check.py` | Shows extracted decisions next to the log; `--verify` checks every label against the log          |
 | `docs/BC_PLAN.md`          | Plan for behavior cloning                                                                         |
 | `scripts/start_server.ps1` | Sets up and starts the local Showdown server (Windows PowerShell)                                 |
 | `scripts/start_server.sh`  | Sets up and starts the local Showdown server (Mac/Linux)                                          |
 | `teams/sample_gen9ou.txt`  | Default Gen 9 OU team                                                                             |
+| `teams/weather_screens_gen9ou.txt` | Second OU team (rain, sand, terrain, screens), used by the parity test                   |
 | `pokemon-showdown/`        | Local Showdown server, cloned by the start script on first run (not committed)                    |
 | `SETUP.md`                 | Longer setup walkthrough                                                                          |
 | `requirements.txt`         | Python dependencies                                                                               |
@@ -73,7 +82,7 @@ Start the server in a second terminal, since it keeps running:
 - Windows: `.\scripts\start_server.ps1`
 - Mac/Linux: `bash scripts/start_server.sh`
 
-The first start clones `smogon/pokemon-showdown` into `pokemon-showdown/`, runs `npm install` and creates `config/config.js`, so it takes a few minutes. Later starts go straight to the server. It's ready when it prints `Worker 1 now listening on 0.0.0.0:8000`. Battles can be watched at <http://localhost:8000>, and Ctrl+C stops the server.
+The first start clones `smogon/pokemon-showdown` into `pokemon-showdown/`, runs `npm install` and creates `config/config.js`, so it takes a few minutes. Later starts go straight to the server. It's ready when it prints `Worker 1 now listening on 0.0.0.0:8000`. Battles can be watched at <http://localhost:8000>, and Ctrl+C stops the server. The script also turns on battle logs (`pokemon-showdown/logs/`), which `test_parity.py` needs.
 
 ## Running the demo
 
@@ -115,7 +124,7 @@ PokeBot vs random, 1 battle(s) of gen9ou
 Team: C:\Users\Kazi\Desktop\PokeBot\teams\sample_gen9ou.txt
 Network on: cpu
 --- Turn 1 ---
-State vector: shape (142,)
+Observation:  541 values in 5 arrays
 Legal mask:   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1]
 Top actions:
    6    9.9%  Spikes + Tera
@@ -149,6 +158,7 @@ Start the server first. `check_env.py` is the only one that doesn't need it.
 | `scripts/check_env.py`    | Python, poke-env, torch and numpy versions, whether torch sees a GPU, and that a small tensor op works               | `python scripts/check_env.py`    |
 | `scripts/smoke_test.py`   | The server and poke-env work: one `gen9randombattle` between `RandomPlayer` and `MaxBasePowerPlayer`, prints the winner and turn count | `python scripts/smoke_test.py`   |
 | `scripts/test_actions.py` | Action mask, action-to-order mapping and slot orders: 3 `gen9ou` battles with the sample team, random legal actions, every order checked, fails if Showdown rejects one or a slot moves. `--format gen9randombattle` tests random battles | `python scripts/test_actions.py` |
+| `scripts/test_parity.py`  | Live and replayed encodings match: 20 `gen9ou` battles, each replayed from the server's log the way the dataset's logs are, compared feature by feature every turn | `python scripts/test_parity.py` |
 
 `test_actions.py` ends with `All chosen actions mapped to legal orders.` when it passes.
 

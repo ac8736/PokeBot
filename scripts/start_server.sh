@@ -33,6 +33,10 @@ if [ ! -f config/config.js ]; then
     cp config/config-example.js config/config.js
 fi
 
-#4. Start the server locally on port 8000. --no-security turns off login and
+#4. Save every battle's log (logs/<month>/<format>/<day>/<battle>.log.json),
+#which scripts/test_parity.py replays. Runs every start, so older configs get it too
+perl -pi -e 's/^exports\.logchallenges = false;/exports.logchallenges = true;/' config/config.js
+
+#5. Start the server locally on port 8000. --no-security turns off login and
 #rate limits so local bots can battle freely
 node pokemon-showdown start --no-security 8000

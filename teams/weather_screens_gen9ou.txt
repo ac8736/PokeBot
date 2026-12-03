@@ -1,0 +1,59 @@
+Pelipper @ Damp Rock
+Ability: Drizzle
+Tera Type: Water
+Bold Nature
+EVs: 248 HP / 252 Def / 8 SpD
+- Hurricane
+- Surf
+- U-turn
+- Roost
+
+Barraskewda @ Choice Band
+Ability: Swift Swim
+Tera Type: Water
+Adamant Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Liquidation
+- Close Combat
+- Flip Turn
+- Aqua Jet
+
+Grimmsnarl @ Light Clay
+Ability: Prankster
+Tera Type: Steel
+Careful Nature
+EVs: 248 HP / 8 Def / 252 SpD
+- Reflect
+- Light Screen
+- Spirit Break
+- Parting Shot
+
+Kingambit @ Leftovers
+Ability: Supreme Overlord
+Tera Type: Dark
+Adamant Nature
+EVs: 252 HP / 252 Atk / 4 SpD
+- Swords Dance
+- Kowtow Cleave
+- Sucker Punch
+- Iron Head
+
+Rillaboom @ Choice Band
+Ability: Grassy Surge
+Tera Type: Grass
+Adamant Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Grassy Glide
+- Wood Hammer
+- U-turn
+- Knock Off
+
+Tyranitar @ Smooth Rock
+Ability: Sand Stream
+Tera Type: Ghost
+Careful Nature
+EVs: 252 HP / 4 Atk / 252 SpD
+- Stone Edge
+- Crunch
+- Stealth Rock
+- Thunder Wave
