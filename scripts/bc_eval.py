@@ -1,24 +1,3 @@
-"""
-Offline evaluation of behavior cloning checkpoints (milestone 7).
-
-Scores checkpoints and baselines on the same examples of one split, side by side:
-
-    top-1 / top-3 action accuracy, overall and by kind, elo bucket and turn range
-    policy loss, value MSE and value sign accuracy by turn range (checkpoints only)
-
-Baselines (BC_PLAN section 5):
-
-    random       uniform over the legal actions (expected accuracy, no sampling noise)
-    common       most common human action for this exact legal mask, counted on train
-    max_bp       highest base power legal move, as poke-env's MaxBasePowerPlayer
-                 (no Tera; ties and states with no legal move fall back to random order)
-
-Use val while developing. The test split is for the final number, once:
-    python scripts/bc_eval.py checkpoints/bc/v3-preview/best.pt
-    python scripts/bc_eval.py checkpoints/bc/a/best.pt checkpoints/bc/b/best.pt --json out.json
-    python scripts/bc_eval.py checkpoints/bc/v3-preview/best.pt --split test
-"""
-
 import argparse
 import json
 import sys
@@ -28,24 +7,20 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-#Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-#Lets this script import the pokebot package from the repo root
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from pokebot import features  # noqa: E402
-from pokebot.actions import NUM_ACTIONS, SWITCH_START, TERA_START  # noqa: E402
-from pokebot.bc.dataset import OBS_KEYS, Filters, batches, check_meta, load_split  # noqa: E402
-from pokebot.model import load_checkpoint  # noqa: E402
+from pokebot import features
+from pokebot.actions import NUM_ACTIONS, SWITCH_START, TERA_START
+from pokebot.bc.dataset import OBS_KEYS, Filters, batches, check_meta, load_split
+from pokebot.model import load_checkpoint
 
-#Constants
-TURN_RANGES = [(1, 5), (6, 15), (16, 30), (31, 10_000)]  #as in bc_train.py
+TURN_RANGES = [(1, 5), (6, 15), (16, 30), (31, 10_000)]
 BASE_POWER_COL = features.MOVE_NUM.index("base_power")
 MASK_BITS = 1 << np.arange(NUM_ACTIONS)
 
 
-#Arguments
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Offline evaluation of BC checkpoints against baselines.")
     parser.add_argument("checkpoints", type=Path, nargs="*", help="checkpoints to score (best.pt files)")
@@ -62,10 +37,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-#Predictors
-#Each returns the top-3 actions per example, shape (n, 3), best first. A
-#column may repeat an action when fewer than 3 are legal; those can only
-#match the label once, since top-3 is "label is among them".
 def top3_from_scores(scores: np.ndarray, mask: np.ndarray) -> np.ndarray:
     scores = np.where(mask, scores, -np.inf)
     return np.argsort(-scores, axis=1, kind="stable")[:, :3]
@@ -84,7 +55,7 @@ def most_common_top3(data, train, rng) -> np.ndarray:
     counts = np.bincount(flat, minlength=(1 << NUM_ACTIONS) * NUM_ACTIONS).reshape(-1, NUM_ACTIONS).astype(np.float64)
     overall = counts.sum(0)
     pattern = data["mask"].astype(np.int64) @ MASK_BITS
-    #Masks never seen on train fall back to overall action frequency, then random
+
     scores = counts[pattern] + 1e-3 * overall / overall.sum() + 1e-9 * rng.random((len(pattern), NUM_ACTIONS))
     return top3_from_scores(scores, data["mask"])
 
@@ -92,9 +63,9 @@ def most_common_top3(data, train, rng) -> np.ndarray:
 def max_base_power_top3(data, rng) -> np.ndarray:
     """Highest base power legal plain move first, then everything else in random order."""
     n = len(data["action"])
-    scores = rng.random((n, NUM_ACTIONS))  #in [0, 1): ranks the non-moves and breaks ties
-    base_power = data["moves_num"][:, :, BASE_POWER_COL].astype(np.float64)  #base power / 150
-    scores[:, :TERA_START] += 10.0 + base_power  #plain moves above everything else, by base power
+    scores = rng.random((n, NUM_ACTIONS))
+    base_power = data["moves_num"][:, :, BASE_POWER_COL].astype(np.float64)
+    scores[:, :TERA_START] += 10.0 + base_power
     return top3_from_scores(scores, data["mask"])
 
 
@@ -120,7 +91,6 @@ def model_outputs(path: Path, data, device) -> dict:
     }
 
 
-#Metrics
 def groups(data, kinds, elo_buckets) -> dict[str, np.ndarray]:
     """Boolean selectors: all, by kind, by elo bucket, by turn range."""
     out = {"all": np.ones(len(data["action"]), dtype=bool)}
@@ -159,7 +129,6 @@ def value_metrics(value: np.ndarray, outcome: np.ndarray, sel) -> dict:
     return out
 
 
-#Report
 def print_table(results: dict[str, dict], sel: dict[str, np.ndarray]):
     names = list(results)
     width = max(10, *(len(n) for n in names))
@@ -185,7 +154,6 @@ def print_table(results: dict[str, dict], sel: dict[str, np.ndarray]):
                 row(f"value sign {name}", f"value_sign/{name}", int(s.sum()))
 
 
-#Entry Point
 def main():
     args = parse_args()
     if not args.checkpoints and args.no_baselines:

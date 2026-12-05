@@ -1,30 +1,3 @@
-"""
-Replaying PokéChamp battle logs through poke-env, from one player's side.
-
-The logs are spectator logs: the public battle messages with no |request|
-lines, all lowercased. poke-env's Battle can rebuild the battle from them once
-they are cleaned up (see clean_log). Typical use:
-
-    events = clean_log(text)
-    info = read_info(events, battle_id)
-    if battle_skip_reason(info) is None:
-        for role in ("p1", "p2"):
-            if side_skip_reason(info, role) is None:
-                hindsight = collect_team_info(events, role)
-                for event, battle in Replayer(events, info, role, hindsight):
-                    ...  #battle is the state just before *event* is applied
-
-To look like a live battle, Replayer does two things poke-env can't do from
-public messages alone:
-
-  - It creates our whole team from team preview, like the first |request| of
-    a live battle does, instead of adding each Pokémon when it first switches in.
-  - It fills in our team with what the hindsight pass found (moves, item,
-    ability) from turn 0. The player knew their own sets the whole time; a
-    live player gets them from |request|. Tera type is left out because
-    poke-env doesn't read it from |request| either.
-"""
-
 import logging
 import re
 from collections import Counter
@@ -34,32 +7,25 @@ from poke_env.battle import Battle, Pokemon
 from poke_env.battle.abstract_battle import AbstractBattle
 from poke_env.data import GenData, to_id_str
 
-#Constants
 GEN = 9
 ROLES = ("p1", "p2")
 
-#Chat, UI and timer lines, which aren't battle events
 NOISE_EVENTS = {
     "", "j", "J", "l", "L", "n", "N", "c", "c:", "chat", "raw", "html", "uhtml",
     "uhtmlchange", "badge", "inactive", "inactiveoff", "t:", "unlink", "hidelines",
     "error", "bigerror", "showteam",
 }
 
-#Species with Illusion. While Illusion is up, the log shows Zoroark's moves
-#under another Pokémon's name, and an Illusion that's never broken leaves no
-#trace in the log, so a side with one of these in team preview is skipped
+
 ILLUSION_SPECIES = {"zoroark", "zorua"}
 
-#Events whose 4th field is a details string ("landorus-therian, m, tera:fairy")
 DETAILS_EVENTS = {"switch", "drag", "replace", "detailschange", "poke"}
 
-#A battle that ends by forfeit or timeout before this turn is thrown out
 MIN_TURNS_IF_FORFEIT = 3
 
 MAX_MOVES = 4
 
 
-#Errors
 class ReplayError(Exception):
     """poke-env failed on one event of a log."""
 
@@ -71,9 +37,6 @@ class ReplayError(Exception):
         super().__init__(f"event {index} {line!r}: {type(cause).__name__}: {cause}")
 
 
-#Proper names, to undo the logs' lowercasing where poke-env compares exact
-#strings ("[from] ability: Frisk", "Sleep Talk", ...). poke-env ships no item
-#table, but it only ever compares items by id
 _MOVE_NAMES = {move_id: move["name"] for move_id, move in GenData.from_gen(GEN).moves.items()}
 _ABILITY_NAMES = {
     to_id_str(name): name
@@ -82,7 +45,6 @@ _ABILITY_NAMES = {
 }
 
 
-#Cleaning
 def _normalize_details(details: str) -> str:
     """
     Uppercase the gender and level ("dragonite, m" -> "dragonite, M",
@@ -154,29 +116,28 @@ def clean_log(text: str) -> list[list[str]]:
     return events
 
 
-#Battle Info
 @dataclass
 class BattleInfo:
     """What the header and ending of a log say about the battle."""
 
     battle_id: str
-    players: dict[str, str] = field(default_factory=dict)  #role -> username
-    ratings: dict[str, int | None] = field(default_factory=dict)  #role -> ladder rating
-    winner: str | None = None  #role, None if no winner was found
+    players: dict[str, str] = field(default_factory=dict)
+    ratings: dict[str, int | None] = field(default_factory=dict)
+    winner: str | None = None
     tie: bool = False
     turns: int = 0
-    end_reason: str = "normal"  #"normal", "forfeit" or "inactivity"
-    rated: bool = False  #ladder battle (|rated|), not a challenge
-    preview: dict[str, list[str]] = field(default_factory=dict)  #role -> details from |poke|
-    illusion_roles: set[str] = field(default_factory=set)  #sides that may have used Illusion
-    shared_nicknames: bool = False  #two different Pokémon of one side switched in under one name
+    end_reason: str = "normal"
+    rated: bool = False
+    preview: dict[str, list[str]] = field(default_factory=dict)
+    illusion_roles: set[str] = field(default_factory=set)
+    shared_nicknames: bool = False
 
 
 def read_info(events: list[list[str]], battle_id: str = "") -> BattleInfo:
     """Read players, ratings, outcome, length and team preview from *events*."""
     info = BattleInfo(battle_id, preview={role: [] for role in ROLES})
     winner_name = None
-    species_by_ident: dict[str, set[str]] = {}  #"p1: nickname" -> base species seen
+    species_by_ident: dict[str, set[str]] = {}
     for event in events:
         kind = event[1]
         if kind == "player" and len(event) >= 4 and event[3]:
@@ -226,10 +187,10 @@ def battle_skip_reason(info: BattleInfo) -> str | None:
         return "early_" + info.end_reason
     if any(len(info.preview[role]) != 6 for role in ROLES):
         return "no_full_preview"
-    #Slots are ordered by species, so they have to be unique (no species clause)
+
     if any(len({species_id(d) for d in info.preview[role]}) != 6 for role in ROLES):
         return "duplicate_species"
-    #poke-env keys Pokémon by nickname, so it can't tell them apart
+
     if info.shared_nicknames:
         return "shared_nickname"
     return None
@@ -237,22 +198,18 @@ def battle_skip_reason(info: BattleInfo) -> str | None:
 
 def side_skip_reason(info: BattleInfo, role: str) -> str | None:
     """Why one side's trajectory should be skipped, or None to keep it."""
-    #Our own Illusion would corrupt the hindsight team (see ILLUSION_SPECIES).
-    #The opponent's is fine: live play sees exactly the same messages
     if role in info.illusion_roles:
         return "own_illusion"
     return None
 
-
-#Hindsight Team
 @dataclass
 class PokemonInfo:
     """Everything one Pokémon revealed over the whole battle."""
 
     species: str
-    details: str  #from its first switch-in if it had one, else from team preview
-    ident: str | None = None  #"p1: nickname", None if it never switched in
-    move_counts: Counter = field(default_factory=Counter)  #move id -> times used
+    details: str
+    ident: str | None = None
+    move_counts: Counter = field(default_factory=Counter)
     item: str | None = None
     ability: str | None = None
     tera_type: str | None = None
@@ -297,10 +254,10 @@ def collect_team_info(events: list[list[str]], role: str) -> dict[str, PokemonIn
     original, and anything our Pokémon reveals after receiving an item isn't.
     """
     team: dict[str, PokemonInfo] = {}
-    species_of: dict[str, str] = {}  #"p1: nickname" -> base species
-    active: dict[str, str] = {}  #position -> "p1: nickname"
+    species_of: dict[str, str] = {}
+    active: dict[str, str] = {}
     transformed: set[str] = set()
-    received_item: set[str] = set()  #base species that got an item from someone
+    received_item: set[str] = set()
 
     def set_item(pokemon: PokemonInfo | None, item: str):
         """Record *pokemon*'s original item, unless it's known or was replaced."""
@@ -350,11 +307,8 @@ def collect_team_info(events: list[list[str]], role: str) -> dict[str, PokemonIn
         elif kind == "-item" and len(event) > 3 and _item_changed_hands(event):
             pokemon = mon(event[2])
             if pokemon is not None:
-                #Ours received it, so whatever it shows from now on isn't its own
                 received_item.add(pokemon.species)
             else:
-                #The opponent received it from us: [of] names the giver, or for
-                #Trick/Switcheroo it's our active Pokémon
                 giver = tag_value(event, "[of]") or next((n for p, n in active.items() if p.startswith(role)), "")
                 set_item(mon(giver) if giver.startswith(role) else None, event[3])
 
@@ -363,16 +317,11 @@ def collect_team_info(events: list[list[str]], role: str) -> dict[str, PokemonIn
 
         elif kind == "-ability" and len(event) > 3:
             source = tag_value(event, "[from]") or ""
-            #Trace: the subject's own ability is Trace, it copied event[3]
             ability = "trace" if source.lower() == "ability: trace" else to_id_str(event[3])
             pokemon = mon(event[2])
             if pokemon is not None and pokemon.ability is None:
                 pokemon.ability = ability
 
-        #"[from] item: x|[of] p1a: y" and "[from] ability: x|[of] p1a: y" reveal
-        #y's item or ability (Rocky Helmet, Rough Skin, Frisk, ...). Without
-        #[of] they belong to the event's subject (Leftovers, Poison Heal, ...).
-        #-ability is left out: with Trace, [of] is the Pokémon that was copied
         source = tag_value(event, "[from]")
         if source and kind not in ("-ability", "move") and len(event) > 2:
             owner = tag_value(event, "[of]") or event[2]
@@ -386,7 +335,6 @@ def collect_team_info(events: list[list[str]], role: str) -> dict[str, PokemonIn
     return team
 
 
-#Sources of an -item line that mean the item changed hands
 _ITEM_TRANSFERS = {"move: trick", "move: switcheroo", "move: thief", "move: covet",
                    "move: bestow", "ability: magician", "ability: pickpocket"}
 
@@ -396,7 +344,6 @@ def _item_changed_hands(event: list[str]) -> bool:
     return (tag_value(event, "[from]") or "").lower() in _ITEM_TRANSFERS
 
 
-#Replaying
 class _ListHandler(logging.Handler):
     """Keeps the messages poke-env logs at WARNING or above."""
 
@@ -429,7 +376,6 @@ class Replayer:
         self.role = role
         self.hindsight = hindsight
 
-        #A private logger, so warnings from this battle are collected per replay
         self.logger = logging.Logger(f"replay-{info.battle_id}-{role}")
         self._warnings = _ListHandler()
         self.logger.addHandler(self._warnings)
@@ -462,11 +408,9 @@ class Replayer:
 
     def _apply(self, index: int, event: list[str]):
         try:
-            #Our team exists from team preview on in a live battle
             if not self._team_created and event[1] in ("teampreview", "start", "switch"):
                 self._create_team()
             if event[1] == "win":
-                #Battle doesn't handle |win| itself (poke-env's Player does)
                 self.battle.won_by(event[2])
             elif event[1] == "tie":
                 self.battle.tied()
@@ -492,14 +436,13 @@ class Replayer:
             details = known.details if known else preview_details
             ident = known.ident if known and known.ident else f"{self.role}: {details.split(', ')[0]}"
             pokemon = Pokemon(details=details, name=ident[4:], gen=GEN)
-            #Full HP until a message says otherwise, as a live team starts
+
             pokemon.set_hp("100/100")
             self.battle.team[ident] = pokemon
 
             if known is None:
                 continue
             for move_id in known.moves:
-                #No public API adds a known move without using it
                 pokemon._add_move(move_id)
             if known.item:
                 pokemon.item = known.item

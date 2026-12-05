@@ -1,20 +1,3 @@
-"""
-Load behavior cloning shards for training (milestone 6).
-
-Shards come from scripts/bc/build_dataset.py:
-
-    data/bc/gen9ou/meta.json                 encoder version, vocab hash, counts
-    data/bc/gen9ou/<split>/shard-XXXXX.npz   about 200K examples each
-
-load_split reads a whole split into RAM (1400+ train is about 12 GB at
-float16), keeping only the examples that pass the filters. A shard holds
-whole battles in a row, so batches() shuffles across the whole split, not
-inside one shard.
-
-check_meta refuses shards built with another encoder version or vocab: their
-ids and columns would mean something else to the network.
-"""
-
 import json
 import queue
 import threading
@@ -27,18 +10,15 @@ import torch
 from pokebot import features, vocab
 from pokebot.slots import NUM_TEAM_SLOTS
 
-#Constants
-OBS_KEYS = list(features.SHAPES)  #pokemon_cat, pokemon_num, moves_cat, moves_num, field_num
+OBS_KEYS = list(features.SHAPES)
 LABEL_KEYS = ["mask", "action", "kind", "outcome", "rating", "elo", "rated", "turn"]
-ELO_BUCKETS = ["1000-1199", "1200-1399", "1400-1599", "1600-1799", "1800+"]  #as in build_dataset.py
+ELO_BUCKETS = ["1000-1199", "1200-1399", "1400-1599", "1600-1799", "1800+"]
 
-#Columns the own-team augmentation touches
 _CAT = {name: i for i, name in enumerate(features.POKEMON_CAT)}
 _NUM = {name: i for i, name in enumerate(features.POKEMON_NUM)}
 _MOVE_COLS = [_CAT[f"move{i}"] for i in range(features.MOVES_PER_POKEMON)]
 
 
-#Versions
 def check_meta(root: Path) -> dict:
     """Read *root*/meta.json and raise if its encoder or vocab differ from the code's."""
     meta_path = root / "meta.json"
@@ -53,14 +33,13 @@ def check_meta(root: Path) -> dict:
     return meta
 
 
-#Loading
 @dataclass
 class Filters:
     """Which examples to keep. None means no limit."""
 
-    min_elo: str | None = None      #lowest elo bucket kept, e.g. "1600"
-    min_rating: int | None = None   #lowest side rating kept; unknown ratings (-1) are dropped
-    rated_only: bool = False        #ladder battles only
+    min_elo: str | None = None
+    min_rating: int | None = None
+    rated_only: bool = False
 
     def keep(self, shard) -> np.ndarray:
         n = len(shard["action"])
@@ -108,14 +87,12 @@ def load_split(
     if verbose:
         print()
 
-    #Concatenate one key at a time so peak memory stays near one copy
     data = {}
     for key in keys:
         data[key] = np.concatenate(parts.pop(key))
     return data
 
 
-#Batches
 def batches(
     data: dict[str, np.ndarray], batch_size: int, device: torch.device, shuffle: bool = True,
     rng: np.random.Generator | None = None, prefetch: int = 4,
@@ -164,14 +141,13 @@ def batches(
             yield out
     finally:
         stop.set()
-        while thread.is_alive():  #drain so the producer can finish
+        while thread.is_alive():
             try:
                 q.get_nowait()
             except queue.Empty:
                 thread.join(timeout=0.1)
 
 
-#Augmentation
 def hide_own_info(batch: dict[str, torch.Tensor], prob: float, generator: torch.Generator | None = None):
     """
     Hide random known info about our own team in place (open question in BC_PLAN section 8).

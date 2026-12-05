@@ -1,22 +1,3 @@
-"""
-Check that battle logs replay cleanly through poke-env (milestone 3).
-
-Samples random battles from data/raw/gen9ou (from scripts/bc/download.py),
-replays each one from both sides with pokebot.bc.replay, and reports:
-
-  - battles and sides skipped, by reason (ties, early forfeits, Illusion, ...)
-  - replays that failed, by reason, with example battle ids
-  - warnings poke-env logged, by kind
-  - checks on the finished battle: outcome, team size, at most 4 moves each
-  - how much of our own team the hindsight pass filled in
-
-Exits with code 1 if any replay failed or a check didn't hold.
-
-Run from the repo root with the venv active:
-    python scripts/bc/check_replay.py
-    python scripts/bc/check_replay.py --n 5000 --split val --seed 1
-"""
-
 import argparse
 import logging
 import re
@@ -29,13 +10,11 @@ import numpy as np
 import polars as pl
 from tqdm import tqdm
 
-#Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
-#Lets this script import the pokebot package from the repo root
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from pokebot.bc.replay import (  # noqa: E402
+from pokebot.bc.replay import (
     ROLES,
     ReplayError,
     Replayer,
@@ -46,11 +25,9 @@ from pokebot.bc.replay import (  # noqa: E402
     side_skip_reason,
 )
 
-#Constants
-MAX_EXAMPLES = 3  #example battle ids printed per reason
+MAX_EXAMPLES = 3
 
 
-#Arguments
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Replay sample battles from both sides.")
     parser.add_argument("--data", type=Path, default=PROJECT_ROOT / "data" / "raw" / "gen9ou",
@@ -61,7 +38,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-#Sampling
 def sample_battles(data: Path, split: str, n: int, seed: int) -> pl.DataFrame:
     """*n* random battles (battle_id, text) from one split."""
     files = str(data / split / "*.parquet")
@@ -94,7 +70,6 @@ class Collector(logging.Handler):
         self.messages.append(record.getMessage())
 
 
-#Checks
 def check_battle(battle, info, role) -> list[str]:
     """Problems with a finished replay, as short reason strings."""
     problems = []
@@ -109,12 +84,10 @@ def check_battle(battle, info, role) -> list[str]:
     return problems
 
 
-#Entry Point
 def main():
     args = parse_args()
     battles = sample_battles(args.data, args.split, args.n, args.seed)
 
-    #Some poke-env warnings (unknown effects, ...) go to its shared logger
     shared = Collector()
     shared_logger = logging.getLogger("poke-env")
     shared_logger.addHandler(shared)
@@ -130,7 +103,7 @@ def main():
     problems = Counter()
     warnings = Counter()
     examples = defaultdict(list)
-    coverage = Counter()  #hindsight fill-in of our own Pokémon
+    coverage = Counter()
     replayed = 0
     start = time.perf_counter()
 

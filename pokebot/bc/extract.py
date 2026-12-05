@@ -1,35 +1,3 @@
-"""
-Finding the decisions in a battle log and turning them into training examples.
-
-Each example is the battle as one player saw it when they had to choose, the
-legal actions, and what they chose:
-
-    Situation                  Snapshot                       Label
-    Start of turn N            right after |turn|N            their first action in turn N:
-                                                              a |move| with no [from] tag
-                                                              (Tera if they Terastallized
-                                                              this turn), or a switch made
-                                                              before any move of the turn
-    Forced switch (faint,      right before the |switch|      the Pokémon switched in
-    U-turn, Eject Button, ...)
-
-Skipped (counted by reason, see SKIP_REASONS):
-    cant           the Pokémon couldn't move (sleep, paralysis, flinch, recharge)
-    no_action      nothing chosen is visible, e.g. it fainted before moving
-    locked         the move was forced by a lock (Outrage, Thrash: [from]lockedmove)
-    struggle       Struggle isn't one of our 14 actions
-    unknown_label  the chosen move or Pokémon isn't in its slots (e.g. a 5th move)
-    not_in_mask    the label isn't legal by our replay mask
-
-Leads (team preview) and switches forced by the opponent (|drag|: Roar,
-Whirlwind, Dragon Tail, Red Card) aren't decisions and aren't counted.
-
-The replay mask is approximate: moves the Pokémon is known to have (hindsight),
-Tera if this side hasn't used it, and switches to any living benched Pokémon.
-It ignores trapping, Taunt, Encore, Disable, choice locks and PP. Live play
-still uses the exact mask from actions.legal_action_mask.
-"""
-
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -41,19 +9,17 @@ from pokebot.bc.replay import BattleInfo, PokemonInfo, Replayer, position_name, 
 from pokebot.features import encode_battle
 from pokebot.slots import move_slots, team_slots
 
-#Constants
+
 KINDS = ["move", "tera", "switch", "forced_switch"]  #index = stored kind code
 SKIP_REASONS = ["cant", "no_action", "locked", "struggle", "unknown_label", "not_in_mask"]
 
-
-#Decisions
 @dataclass
 class Decision:
     """One decision found in the log, before the battle state is known."""
 
-    index: int  #snapshot the battle just before events[index] is applied
-    kind: str  #one of KINDS
-    target: str  #move id, or "p1: nickname" of the Pokémon switched in
+    index: int
+    kind: str
+    target: str
     turn: int
 
 
@@ -62,12 +28,12 @@ class Example:
     """One training example."""
 
     obs: dict[str, np.ndarray]
-    mask: np.ndarray  #(14,) bool
+    mask: np.ndarray
     action: int
     kind: str
     turn: int
-    index: int  #the event the snapshot was taken before
-    note: str = ""  #readable action and legal actions, with describe=True
+    index: int
+    note: str = ""
 
 
 @dataclass
@@ -86,13 +52,13 @@ def find_decisions(events: list[list[str]], role: str) -> tuple[list[Decision], 
     """
     decisions: list[Decision] = []
     skips = dict.fromkeys(SKIP_REASONS, 0)
-    ours = lambda ident: ident.startswith(role)  # noqa: E731
+    ours = lambda ident: ident.startswith(role)
 
     turn = 0
-    turn_start = None  #index of the first event after |turn|N
-    acted = False  #role's turn-start decision has been found (or skipped)
-    any_move = False  #any |move| so far this turn, by either side
-    tera = False  #role Terastallized this turn
+    turn_start = None
+    acted = False
+    any_move = False
+    tera = False
 
     for i, event in enumerate(events):
         kind = event[1]
@@ -103,7 +69,7 @@ def find_decisions(events: list[list[str]], role: str) -> tuple[list[Decision], 
             acted = any_move = tera = False
             continue
         if turn_start is None or len(event) < 3:
-            continue  #before turn 1: leads come from team preview
+            continue
 
         if kind == "-terastallize" and ours(event[2]):
             tera = True
@@ -129,18 +95,14 @@ def find_decisions(events: list[list[str]], role: str) -> tuple[list[Decision], 
         elif kind == "switch" and ours(event[2]):
             target = position_name(event[2])[1]
             if not acted and not any_move:
-                #Switches go before moves, so this was chosen at the start of the turn
                 acted = True
                 decisions.append(Decision(turn_start, "switch", target, turn))
             else:
                 decisions.append(Decision(i, "forced_switch", target, turn))
 
-    #The battle ended before role acted in the last turn (e.g. its last
-    #Pokémon was KO'd first): not a decision we can see, so not counted
     return decisions, skips
 
 
-#Masks and Labels
 def replay_mask(battle: AbstractBattle, forced: bool) -> np.ndarray:
     """Approximate legal actions from a replayed battle (see module docstring)."""
     mask = np.zeros(NUM_ACTIONS, dtype=bool)
@@ -172,7 +134,6 @@ def label(battle: AbstractBattle, decision: Decision) -> int | None:
     return None
 
 
-#Extraction
 def extract_side(
     events: list[list[str]],
     info: BattleInfo,

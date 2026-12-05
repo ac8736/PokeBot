@@ -1,25 +1,3 @@
-"""
-Download the PokéChamp battle dataset and keep one format (gen9ou by default).
-
-Source: https://huggingface.co/datasets/milkkarten/pokechamp (37 train and 5
-test parquet shards, about 5.6 GB in all). Each shard is downloaded to the
-cache, filtered to the chosen gamemode, and written to:
-
-    data/raw/<gamemode>/train/part-XXXXX.parquet
-    data/raw/<gamemode>/val/part-XXXXX.parquet     (about 2% of train, by battle)
-    data/raw/<gamemode>/test/part-XXXXX.parquet    (the dataset's own test split)
-    data/raw/<gamemode>/summary.json               (counts by split, elo and month)
-
-Every rating bucket is kept here; the rating cutoff is a training setting.
-Battles that appear twice are kept once, and a battle that is in the test
-split is dropped from train/val, so the test split stays clean.
-
-Run from the repo root with the venv active:
-    python scripts/bc/download.py                   # everything
-    python scripts/bc/download.py --max-shards 1    # quick check: 1 shard per split
-    python scripts/bc/download.py --delete-shards   # free each shard after filtering
-"""
-
 import argparse
 import hashlib
 import json
@@ -30,16 +8,13 @@ import polars as pl
 from huggingface_hub import HfApi, hf_hub_download
 from tqdm import tqdm
 
-#Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
-#Constants
 REPO_ID = "milkkarten/pokechamp"
 COLUMNS = ["battle_id", "gamemode", "elo", "month_year", "text"]
 ELO_BUCKETS = ["1000-1199", "1200-1399", "1400-1599", "1600-1799", "1800+"]
 
 
-#Arguments
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Download and filter the PokéChamp dataset.")
     parser.add_argument("--gamemode", default="gen9ou",
@@ -57,7 +32,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-#Splits
 def is_validation(battle_id: str, fraction: float) -> bool:
     """
     Stable train/val assignment from a hash of the battle id.
@@ -68,7 +42,6 @@ def is_validation(battle_id: str, fraction: float) -> bool:
     return int(digest[:8], 16) / 0x100000000 < fraction
 
 
-#Shards
 def list_shards(split: str, max_shards: int | None) -> list[str]:
     """Parquet shard paths for *split* in the dataset repo, in order."""
     files = HfApi().list_repo_files(REPO_ID, repo_type="dataset")
@@ -94,7 +67,6 @@ def write_part(df: pl.DataFrame, out_dir: Path, index: int):
     df.write_parquet(out_dir / f"part-{index:05d}.parquet")
 
 
-#Summary
 def count(df: pl.DataFrame, counters: dict[str, Counter], split: str):
     """Add *df*'s rows to the per-split elo and month counts."""
     counters[f"{split}/elo"].update(df["elo"].to_list())
@@ -123,7 +95,6 @@ def print_summary(summary: dict):
     print(f"\nDuplicates dropped: {summary['duplicates_dropped']:,}")
 
 
-#Entry Point
 def main():
     args = parse_args()
     out_root = args.out / args.gamemode
@@ -137,14 +108,12 @@ def main():
     seen: set[str] = set()
     duplicates = 0
 
-    #Test first, so battles that are also in train can be dropped from train
     for split in ("test", "train"):
         shards = list_shards(split, args.max_shards)
         for index, shard in enumerate(tqdm(shards, desc=f"{split} shards", unit="shard")):
             path = Path(hf_hub_download(REPO_ID, shard, repo_type="dataset", local_dir=args.cache))
             df = filter_shard(path, args.gamemode)
 
-            #Drop battles already kept (repeats within a split, or train rows also in test)
             before = df.height
             df = df.unique(subset="battle_id", keep="first", maintain_order=True)
             df = df.filter(~pl.col("battle_id").is_in(list(seen)))
@@ -154,7 +123,6 @@ def main():
             if split == "test":
                 parts = {"test": df}
             else:
-                #dtype is given so a shard with no matching rows still gives a Boolean series
                 val = pl.Series(
                     [is_validation(b, args.val_fraction) for b in df["battle_id"]], dtype=pl.Boolean
                 )

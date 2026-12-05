@@ -1,26 +1,3 @@
-"""
-Train the policy/value network on human Gen 9 OU decisions (milestone 6).
-
-Reads the shards from scripts/bc/build_dataset.py and trains with:
-
-    policy  cross-entropy on masked logits (illegal actions get -inf)
-    value   MSE between the tanh value and the battle's outcome (+1 / -1)
-    AdamW, linear warmup then cosine decay, early stopping on validation policy loss
-    (--select-on; the value head overfits early, since every example of a battle shares its outcome)
-
-Writes checkpoints/bc/<run>/:
-
-    best.pt     weights with the lowest validation --select-on loss (load with model.load_checkpoint)
-    last.pt     latest weights plus optimizer state, for --resume
-    log.csv     one row per epoch: train and val loss, accuracy, value MSE
-    config.json the arguments
-
-Run from the repo root with the venv active:
-    python scripts/bc_train.py --run base
-    python scripts/bc_train.py --run quick --max-train 200000 --epochs 2
-    python scripts/bc_train.py --run ft1600 --init checkpoints/bc/base/best.pt --min-elo 1600 --lr 1e-4
-"""
-
 import argparse
 import csv
 import json
@@ -35,20 +12,16 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-#Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-#Lets this script import the pokebot package from the repo root
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from pokebot.bc.dataset import OBS_KEYS, Filters, batches, check_meta, hide_own_info, load_split  # noqa: E402
 from pokebot.model import PolicyValueNet, load_checkpoint, save_checkpoint  # noqa: E402
 
-#Constants
 TURN_RANGES = [(1, 5), (6, 15), (16, 30), (31, 10_000)]
 
 
-#Arguments
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Behavior cloning training.")
     parser.add_argument("--run", required=True, help="run name: checkpoints go to checkpoints/bc/<run>")
@@ -63,7 +36,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-val", type=int, help="only this many validation examples")
     parser.add_argument("--hide-prob", type=float, default=0.0,
                         help="chance to hide each known own item/ability/benched move (augmentation)")
-    #Optimization
+
     parser.add_argument("--epochs", type=int, default=20, help="most epochs (early stopping usually ends sooner)")
     parser.add_argument("--batch-size", type=int, default=1024)
     parser.add_argument("--lr", type=float, default=3e-4)
@@ -77,17 +50,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--grad-clip", type=float, default=1.0)
     parser.add_argument("--amp", action=argparse.BooleanOptionalAction, default=True,
                         help="bfloat16 autocast on CUDA (default: on)")
-    #Starting points
+
     parser.add_argument("--init", type=Path, help="start from these weights (fresh optimizer), e.g. to fine-tune")
     parser.add_argument("--resume", action="store_true", help="continue this run from its last.pt")
-    #Misc
+
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--log-every", type=int, default=200, help="steps between progress lines")
     return parser.parse_args()
 
 
-#Helpers
 def set_seed(seed: int):
     random.seed(seed)
     np.random.seed(seed)
@@ -113,7 +85,6 @@ def forward_losses(net, batch, value_weight: float, amp: bool):
     return logits, value.float(), policy_loss, value_loss, policy_loss + value_weight * value_loss
 
 
-#Evaluation
 @torch.no_grad()
 def evaluate(net, data, args, device) -> dict:
     """Validation losses and accuracies, overall and by kind, elo bucket and turn range."""
@@ -167,7 +138,6 @@ def print_breakdown(metrics: dict):
     print("    value sign by turn " + "   ".join(parts))
 
 
-#Entry Point
 def main():
     args = parse_args()
     set_seed(args.seed)

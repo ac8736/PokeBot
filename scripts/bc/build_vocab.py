@@ -1,20 +1,3 @@
-"""
-Build pokebot/data/vocab.json: the id tables behind the encoder's embeddings.
-
-Every species, move, item, ability and type gets a fixed integer id. The file
-is committed, so ids never change under a trained network and nobody needs
-the Showdown server just to train. Only rebuild it when starting fresh, since
-new ids shift old ones and invalidate encoded shards and checkpoints.
-
-Species and moves come from poke-env's gen 9 tables (what poke-env itself
-produces ids from). Items and abilities come from the local Showdown server's
-built data, since poke-env has no item table. Start the server once first
-(scripts/start_server.sh) so pokemon-showdown/dist exists.
-
-Run from the repo root with the venv active:
-    python scripts/bc/build_vocab.py
-"""
-
 import json
 import subprocess
 import sys
@@ -23,14 +6,12 @@ from pathlib import Path
 from poke_env.battle import PokemonType
 from poke_env.data import GenData, to_id_str
 
-#Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 SHOWDOWN_DIR = PROJECT_ROOT / "pokemon-showdown"
 VOCAB_PATH = PROJECT_ROOT / "pokebot" / "data" / "vocab.json"
 
-#Constants
 GEN = 9
-SPECIAL = ["<none>", "<unknown>"]  #ids 0 and 1, see pokebot/vocab.py
+SPECIAL = ["<none>", "<unknown>"]
 
 
 def showdown_ids(table: str) -> list[str]:

@@ -1,27 +1,3 @@
-"""
-Print battles with their extracted decisions in place, to check by eye.
-
-For each battle and side it prints the log's key lines (turns, both sides'
-moves and switches, Tera, faints, can't-move) and, at the point each snapshot
-was taken, the decision extracted there:
-
-    >>> turn 3 move: Earthquake   (legal: Earthquake, Protect, ...)
-
-Check that every decision matches what the log shows the player doing next,
-and that nothing the player chose is missing.
-
-With --verify it prints nothing per battle and instead checks every label
-against the log automatically: a move label has to name the next move this
-side used (Tera only if it Terastallized first), a switch label the Pokémon
-that came in next.
-
-Run from the repo root with the venv active:
-    python scripts/bc/spot_check.py                    # 3 random val battles
-    python scripts/bc/spot_check.py --n 10 --seed 4
-    python scripts/bc/spot_check.py --battle-id 2213177066-2024-09-30 --role p1
-    python scripts/bc/spot_check.py --verify --n 2000
-"""
-
 import argparse
 import sys
 from pathlib import Path
@@ -30,14 +6,12 @@ import numpy as np
 import polars as pl
 from poke_env.data import to_id_str
 
-#Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
-#Lets this script import the pokebot package from the repo root
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from pokebot.bc.extract import extract_side  # noqa: E402
-from pokebot.bc.replay import (  # noqa: E402
+from pokebot.bc.extract import extract_side
+from pokebot.bc.replay import (
     ROLES,
     battle_skip_reason,
     clean_log,
@@ -46,7 +20,6 @@ from pokebot.bc.replay import (  # noqa: E402
     side_skip_reason,
 )
 
-#Constants
 SHOWN_EVENTS = {"turn", "move", "switch", "drag", "-terastallize", "faint", "cant", "win", "upkeep"}
 
 

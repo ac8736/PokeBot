@@ -1,35 +1,3 @@
-"""
-Build behavior cloning shards from the filtered battles (milestone 5).
-
-Reads data/raw/gen9ou/{train,val,test} (from download.py), extracts every
-decision from both sides of each battle (pokebot/bc/extract.py) and writes:
-
-    data/bc/gen9ou/<split>/shard-XXXXX.npz   about 200K examples each
-    data/bc/gen9ou/meta.json                 versions, columns, counts, skips
-
-Each shard holds, per example:
-
-    pokemon_cat, moves_cat              int16    encoder ids
-    pokemon_num, moves_num, field_num   float16  encoder numbers
-    mask        (14,) bool    legal actions (approximate, see extract.py)
-    action      int8          the action chosen
-    kind        int8          index into extract.KINDS (move, tera, switch, forced_switch)
-    outcome     int8          +1 if this side won the battle, -1 if it lost
-    rating      int16         this side's ladder rating, -1 if unknown
-    elo         int8          index of the battle's elo bucket (download.ELO_BUCKETS)
-    rated       bool          ladder battle (not a challenge)
-    turn        int16
-    battle      int32         index into battle_ids
-plus battle_ids (the battles in the shard) and roles (int8, 0 = p1, 1 = p2).
-
-Only battles from --min-elo up are kept (default 1400; ratings are stored, so
-training can raise the cutoff). Shards are float16 to keep the dataset small.
-
-Run from the repo root with the venv active:
-    python scripts/bc/build_dataset.py
-    python scripts/bc/build_dataset.py --max-battles 2000 --out data/bc/sample
-"""
-
 import argparse
 import json
 import os
@@ -43,15 +11,13 @@ import numpy as np
 import polars as pl
 from tqdm import tqdm
 
-#Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
-#Lets this script import the pokebot package from the repo root
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from pokebot import features, vocab  # noqa: E402
-from pokebot.bc.extract import KINDS, SKIP_REASONS, extract_side  # noqa: E402
-from pokebot.bc.replay import (  # noqa: E402
+from pokebot import features, vocab
+from pokebot.bc.extract import KINDS, SKIP_REASONS, extract_side
+from pokebot.bc.replay import (
     ROLES,
     ReplayError,
     battle_skip_reason,
@@ -61,14 +27,12 @@ from pokebot.bc.replay import (  # noqa: E402
     side_skip_reason,
 )
 
-#Constants
 ELO_BUCKETS = ["1000-1199", "1200-1399", "1400-1599", "1600-1799", "1800+"]
 SHARD_SIZE = 200_000
-CHUNK_SIZE = 64  #battles per task sent to a worker
+CHUNK_SIZE = 64
 OBS_DTYPES = {key: (np.int16 if key.endswith("_cat") else np.float16) for key in features.SHAPES}
 
 
-#Arguments
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build behavior cloning shards.")
     parser.add_argument("--data", type=Path, default=PROJECT_ROOT / "data" / "raw" / "gen9ou",
@@ -83,7 +47,6 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-#Workers
 def process_battle(battle_id: str, text: str, elo: str) -> tuple[dict | None, Counter]:
     """Examples from both sides of one battle as arrays, plus counts for the summary."""
     stats = Counter()
@@ -137,7 +100,6 @@ def process_chunk(chunk: list[tuple[str, str, str]]) -> list[tuple[dict | None, 
     return [process_battle(*battle) for battle in chunk]
 
 
-#Shards
 class ShardWriter:
     """Collects per-battle arrays and writes a shard every SHARD_SIZE examples."""
 
@@ -169,7 +131,6 @@ class ShardWriter:
         self.pending, self.pending_size = [], 0
 
 
-#Inputs
 def read_battles(data: Path, split: str, min_elo: str, max_battles: int | None) -> list[tuple[str, str, str]]:
     """(battle_id, text, elo) for the battles of *split* in the kept elo buckets."""
     kept = ELO_BUCKETS[[b.split("-")[0].rstrip("+") for b in ELO_BUCKETS].index(min_elo):]
@@ -184,7 +145,6 @@ def read_battles(data: Path, split: str, min_elo: str, max_battles: int | None) 
     return list(zip(df["battle_id"], df["text"], df["elo"]))
 
 
-#Summary
 def summarize(split: str, stats: Counter, elapsed: float) -> dict:
     examples = {k.split("/", 1)[1]: v for k, v in stats.items() if k.startswith("examples/")}
     skipped = {k.split("/", 1)[1]: v for k, v in stats.items() if k.startswith("decision_skip/")}
@@ -216,7 +176,6 @@ def summarize(split: str, stats: Counter, elapsed: float) -> dict:
     return summary
 
 
-#Entry Point
 def main():
     args = parse_args()
     if args.out.exists() and any(args.out.rglob("*.npz")):
