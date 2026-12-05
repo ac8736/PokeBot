@@ -1,7 +1,7 @@
 """
-PokeBot demo: the untrained network vs one of poke-env's built-in bots.
+PokeBot demo: the network vs one of poke-env's built-in bots.
 
-The network's weights are random, so expect it to lose most battles. Gen 9 OU
+Without --checkpoint the weights are random, so expect it to lose most battles. Gen 9 OU
 uses teams/sample_gen9ou.txt for both players unless --team gives another
 team file (Showdown export format).
 
@@ -9,6 +9,7 @@ Start the server first, then in another terminal:
     python scripts/run_demo.py --opponent maxpower --n-battles 3 --verbose
     python scripts/run_demo.py --format gen9ou
     python scripts/run_demo.py --format gen9ou --team path/to/team.txt
+    python scripts/run_demo.py --format gen9ou --checkpoint checkpoints/bc/base/best.pt --opponent heuristic
 """
 
 import argparse
@@ -32,7 +33,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from pokebot.accounts import unique_account  # noqa: E402
+from pokebot.model import load_checkpoint  # noqa: E402
 from pokebot.player import PokeBotPlayer  # noqa: E402
+from pokebot.teams import DEFAULT_TEAMS, load_team  # noqa: E402
 
 #Constants
 OPPONENTS = {
@@ -40,12 +43,6 @@ OPPONENTS = {
     "maxpower": MaxBasePowerPlayer,
     "heuristic": SimpleHeuristicsPlayer,
 }
-
-#Team used for each format when --team isn't given
-DEFAULT_TEAMS = {
-    "gen9ou": PROJECT_ROOT / "teams" / "sample_gen9ou.txt",
-}
-
 
 #Arguments
 def parse_args() -> argparse.Namespace:
@@ -63,6 +60,8 @@ def parse_args() -> argparse.Namespace:
                         help="print every decision of the first battle")
     parser.add_argument("--greedy", action="store_true",
                         help="always pick the most likely legal action instead of sampling")
+    parser.add_argument("--checkpoint", type=Path,
+                        help="trained weights to play with, e.g. checkpoints/bc/base/best.pt (default: random)")
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto",
                         help="where to run the network; auto uses the GPU if there is one (default: auto)")
     args = parser.parse_args()
@@ -81,28 +80,6 @@ def parse_args() -> argparse.Namespace:
 
 
 #Teams
-def load_team(path: Path) -> str:
-    """
-    Read a team in Showdown export format from *path*.
-
-    Some exports put gender on its own line ("Gender: M"), but poke-env only
-    understands it in the name line ("Gliscor (M) @ Toxic Orb") and otherwise
-    reads "Gender: M" as a Pokémon called "genderm", so it gets moved there.
-    """
-    pokemon_blocks = []
-    #utf-8-sig also strips the invisible marker Notepad can add at the start
-    for block in path.read_text(encoding="utf-8-sig").strip().split("\n\n"):
-        lines = block.strip().splitlines()
-        gender_lines = [line for line in lines if line.startswith("Gender: ")]
-        if gender_lines:
-            lines.remove(gender_lines[0])
-            gender = gender_lines[0].removeprefix("Gender: ").strip()
-            name, at, item = lines[0].partition(" @ ")
-            lines[0] = f"{name} ({gender}){at}{item}"
-        pokemon_blocks.append("\n".join(lines))
-    return "\n\n".join(pokemon_blocks)
-
-
 class TeamRejectedWatcher(logging.Handler):
     """
     Notices when the server rejects a team.
@@ -158,7 +135,12 @@ async def main():
     )
     #Fresh usernames each run, so a battle left over from a crashed run can't block this one
     device = None if args.device == "auto" else args.device
-    bot = PokeBotPlayer(unique_account("PokeBot"), device=device, greedy=args.greedy, **common)
+    net = None
+    if args.checkpoint:
+        if device is None:
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+        net, _ = load_checkpoint(args.checkpoint, device)
+    bot = PokeBotPlayer(unique_account("PokeBot"), net=net, device=device, greedy=args.greedy, **common)
     opponent = OPPONENTS[args.opponent](unique_account(args.opponent.capitalize()), **common)
 
     watcher = TeamRejectedWatcher()
@@ -168,6 +150,7 @@ async def main():
     print(f"PokeBot vs {args.opponent}, {args.n_battles} battle(s) of {args.format}")
     if args.team:
         print(f"Team: {args.team}")
+    print(f"Weights: {args.checkpoint or 'random'}")
     print(f"Network on: {next(bot.net.parameters()).device}")
 
     #Verbose logs (if asked for) only cover the first battle

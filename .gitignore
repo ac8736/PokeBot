@@ -221,3 +221,7 @@ __marimo__/
 
 # Local Pokémon Showdown server (cloned by scripts/start_server.sh)
 pokemon-showdown/
+
+# Behavior cloning data and checkpoints (scripts/bc/download.py, training runs)
+/data/
+/checkpoints/

@@ -34,6 +34,11 @@ if (-not (Test-Path "config\config.js")) {
     Copy-Item "config\config-example.js" "config\config.js"
 }
 
-#4. Start the server locally on port 8000. --no-security turns off login and
+#4. Save every battle's log (logs\<month>\<format>\<day>\<battle>.log.json),
+#which scripts\test_parity.py replays. Runs every start, so older configs get it too
+(Get-Content "config\config.js") -replace '^exports\.logchallenges = false;', 'exports.logchallenges = true;' |
+    Set-Content "config\config.js"
+
+#5. Start the server locally on port 8000. --no-security turns off login and
 #rate limits so local bots can battle freely
 node pokemon-showdown start --no-security 8000

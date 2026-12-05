@@ -1,0 +1,61 @@
+Toxapex @ Black Sludge
+Ability: Regenerator
+Tera Type: Fairy
+Bold Nature
+EVs: 252 HP / 252 Def / 4 SpD
+IVs: 0 Atk
+- Surf
+- Toxic
+- Recover
+- Haze
+
+Garganacl @ Leftovers
+Ability: Purifying Salt
+Tera Type: Water
+Careful Nature
+EVs: 252 HP / 4 Atk / 252 SpD
+- Salt Cure
+- Recover
+- Protect
+- Stealth Rock
+
+Blissey @ Heavy-Duty Boots
+Ability: Natural Cure
+Tera Type: Ghost
+Bold Nature
+EVs: 252 HP / 252 Def / 4 SpD
+IVs: 0 Atk
+- Seismic Toss
+- Soft-Boiled
+- Thunder Wave
+- Calm Mind
+
+Dondozo @ Leftovers
+Ability: Unaware
+Tera Type: Fairy
+Impish Nature
+EVs: 252 HP / 252 Def / 4 SpD
+- Wave Crash
+- Curse
+- Rest
+- Sleep Talk
+
+Skarmory @ Rocky Helmet
+Ability: Sturdy
+Tera Type: Fighting
+Impish Nature
+EVs: 252 HP / 252 Def / 4 SpD
+- Body Press
+- Spikes
+- Roost
+- Whirlwind
+
+Dragapult @ Choice Specs
+Ability: Infiltrator
+Tera Type: Ghost
+Timid Nature
+EVs: 4 Def / 252 SpA / 252 Spe
+- Shadow Ball
+- Draco Meteor
+- Flamethrower
+- U-turn

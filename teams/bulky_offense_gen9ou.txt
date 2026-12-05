@@ -1,0 +1,61 @@
+Great Tusk @ Booster Energy
+Ability: Protosynthesis
+Tera Type: Steel
+Jolly Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Headlong Rush
+- Ice Spinner
+- Knock Off
+- Rapid Spin
+
+Iron Valiant @ Booster Energy
+Ability: Quark Drive
+Tera Type: Fairy
+Timid Nature
+EVs: 4 Def / 252 SpA / 252 Spe
+IVs: 0 Atk
+- Calm Mind
+- Moonblast
+- Aura Sphere
+- Shadow Ball
+
+Corviknight @ Leftovers
+Ability: Pressure
+Tera Type: Dragon
+Impish Nature
+EVs: 248 HP / 168 Def / 92 SpD
+- Brave Bird
+- Defog
+- Roost
+- U-turn
+
+Raging Bolt @ Booster Energy
+Ability: Protosynthesis
+Tera Type: Fairy
+Modest Nature
+EVs: 108 HP / 252 SpA / 148 Spe
+IVs: 20 Atk
+- Calm Mind
+- Thunderclap
+- Draco Meteor
+- Thunderbolt
+
+Clodsire @ Leftovers
+Ability: Unaware
+Tera Type: Fairy
+Careful Nature
+EVs: 252 HP / 4 Def / 252 SpD
+- Earthquake
+- Recover
+- Toxic
+- Stealth Rock
+
+Samurott-Hisui @ Focus Sash
+Ability: Sharpness
+Tera Type: Water
+Jolly Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Ceaseless Edge
+- Razor Shell
+- Sucker Punch
+- Aqua Jet

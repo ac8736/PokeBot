@@ -12,7 +12,7 @@ from poke_env.battle import AbstractBattle
 from poke_env.player import BattleOrder, DefaultBattleOrder, Player
 
 from pokebot.actions import action_name, action_to_order, legal_action_mask
-from pokebot.features import FEATURE_SIZE, encode_battle
+from pokebot.features import encode_battle
 from pokebot.model import PolicyValueNet, act
 
 #Constants
@@ -54,7 +54,7 @@ class PokeBotPlayer(Player):
         if net is None:
             if device is None:
                 device = "cuda" if torch.cuda.is_available() else "cpu"
-            net = PolicyValueNet(FEATURE_SIZE).to(device)
+            net = PolicyValueNet().to(device)
         self.net = net
         self.verbose = verbose
         self.greedy = greedy
@@ -64,7 +64,7 @@ class PokeBotPlayer(Player):
         """Encode *battle*, let the network pick a legal action, and return its order."""
         start = time.perf_counter()
 
-        obs, _ = encode_battle(battle)
+        obs = encode_battle(battle)
         mask = legal_action_mask(battle)
         action, probs, value = act(self.net, obs, mask, greedy=self.greedy)
         order = action_to_order(self, battle, action)
@@ -79,7 +79,7 @@ class PokeBotPlayer(Player):
     def _print_decision(self, battle, obs, mask, action, probs, value, order, elapsed_ms):
         """Print one decision for verbose mode."""
         print(f"--- Turn {battle.turn} ---")
-        print(f"State vector: shape {obs.shape}")
+        print(f"Observation:  {sum(a.size for a in obs.values())} values in {len(obs)} arrays")
         print(f"Legal mask:   {mask.astype(int).tolist()}")
 
         #Illegal actions have probability 0, so they're skipped
