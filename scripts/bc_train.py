@@ -152,6 +152,13 @@ def main():
         sys.exit(f"{run_dir} already has a run. Pass --resume to continue it, or pick another --run.")
     run_dir.mkdir(parents=True, exist_ok=True)
 
+    if args.resume and (run_dir / "last.pt").exists():
+        state = torch.load(run_dir / "last.pt", map_location="cpu", weights_only=False)
+        if state["bad_epochs"] >= args.patience or state["epoch"] + 1 >= args.epochs:
+            print(f"{args.run} already finished (epoch {state['epoch']}), nothing to resume.")
+            return
+        del state
+
     meta = check_meta(args.data)
     args.kinds, args.elo_buckets = meta["kinds"], meta["elo_buckets"]
     filters = Filters(min_elo=args.min_elo, min_rating=args.min_rating, rated_only=args.rated_only)
@@ -181,7 +188,14 @@ def main():
         net.load_state_dict(init_net.state_dict())
         print(f"Starting from {args.init}")
 
-    config = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()
+    def portable(path: Path) -> str:
+        """Paths inside the project are stored relative to it, so checkpoints carry no local paths."""
+        try:
+            return path.resolve().relative_to(PROJECT_ROOT).as_posix()
+        except ValueError:
+            return str(path)
+
+    config = {k: portable(v) if isinstance(v, Path) else v for k, v in vars(args).items()
               if k not in ("kinds", "elo_buckets")}
     (run_dir / "config.json").write_text(json.dumps(config, indent=2))
     print(f"{sum(p.numel() for p in net.parameters()):,} parameters, {steps_per_epoch:,} steps/epoch")
