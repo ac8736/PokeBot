@@ -8,6 +8,7 @@ Conventions for every entry:
 - **Long jobs run in standalone PowerShell windows** (Start menu > "Windows PowerShell", then `cd C:\Users\mmans\Desktop\PokeBot`), never in VS Code terminals, so closing VS Code can't kill them. "Window S1", "Window T1", ... are such windows. Leave server windows open for the whole job.
 - **Ports:** 8000 = Claude Code sessions and `check_all.py`; 8001 = a temporary second server for tests; 8002 = PokéChamp only; 8003+ = training and evaluation. Only you start or stop servers on 8000 and 8002.
 - Commit only where an entry says so (results under `results/` or `models/ppo/`). Setup, check and smoke entries commit nothing.
+- **Checks and the GPU:** run `check_all.py` with `--cpu-only` whenever PokéChamp is running on this laptop; run it without the flag (full GPU coverage) once PokéChamp is stopped.
 
 ---
 
@@ -562,7 +563,7 @@ Rerun the check; it writes nothing.
 
 ### 8.1 Tonight: what overnight.py runs
 
-`overnight.py` (not written yet) runs this after starting 8003 and 8004 one at a time. To run it by hand instead: start `.\scripts\start_server.ps1 8003` in standalone window S1, wait for `Worker 1 now listening on 0.0.0.0:8003`, then `.\scripts\start_server.ps1 8004` in window S2 and wait the same way. Then in standalone window E1:
+`overnight.py` runs this after starting 8003 and 8004 one at a time (entry 9); its evaluation folder is the `eval_out` in `results\overnight\plan.json`, decided once at launch. To run it by hand instead: start `.\scripts\start_server.ps1 8003` in standalone window S1, wait for `Worker 1 now listening on 0.0.0.0:8003`, then `.\scripts\start_server.ps1 8004` in window S2 and wait the same way. Then in standalone window E1:
 
 ```powershell
 cd C:\Users\mmans\Desktop\PokeBot
@@ -579,26 +580,29 @@ A `FAILED <cell>: ...` line is not fatal: the run carries on, ends with `Some ce
 
 ### 8.2 PokéChamp results that arrive later
 
-After PokéChamp's runs (entry 6) add lines to `results\pokechamp\*.jsonl`, merge them in without playing anything:
+After PokéChamp's runs (entry 6) add lines to `results\pokechamp\*.jsonl`, merge them in without playing anything. The first line reads the evaluation folder `overnight.py` chose at launch (e.g. `results/2026-12-13`), so it stays right after midnight; if you ran 8.1 by hand, set `$d = "results/<date>"` with that folder instead:
 
 ```powershell
-.venv\Scripts\python.exe scripts/eval_matrix.py --out results/<date> --report-only
+$d = (Get-Content results\overnight\plan.json | ConvertFrom-Json).eval_out; $d
+.venv\Scripts\python.exe scripts/eval_matrix.py --out $d --report-only
 ```
-
-Use the folder from 8.1 for `<date>`. **Success:** `Report only: played 0 battles` and `Wrote results\RESULTS.md, ...`. The PokéChamp column shows `n=` for every agent that played it, and Elo has a `pokechamp` row.
+ **Success:** `Report only: played 0 battles` and `Wrote results\RESULTS.md, ...`. The PokéChamp column shows `n=` for every agent that played it, and Elo has a `pokechamp` row.
 
 ### 8.3 If interrupted
 
-Rerun the 8.1 command with the same `--out` folder (type the date instead of `$d` if it's past midnight). Finished cells are skipped; only missing or failed ones are played. If a server window died, restart it first (one at a time).
+Under `overnight.py`, rerun it (entry 9.6). By hand: rerun the 8.1 command with the same `--out` folder (type the date instead of `$d` if it's past midnight). Finished cells are skipped; only missing or failed ones are played. If a server window died, restart it first (one at a time).
 
 ### 8.4 Monday, after PokéChamp stops at 10:00: clean cost numbers
 
 With nothing else running on the laptop, start only 8003 (window S1, as in 8.1), then:
 
 ```powershell
-Remove-Item results\<date>\cost\cpu.json, results\<date>\cost\cuda.json -ErrorAction SilentlyContinue
-.venv\Scripts\python.exe scripts/eval_matrix.py --out results/<date> --cost-only --cost-devices cpu cuda --base-port 8003
+$d = (Get-Content results\overnight\plan.json | ConvertFrom-Json).eval_out; $d
+Remove-Item "$d\cost\cpu.json", "$d\cost\cuda.json" -ErrorAction SilentlyContinue
+.venv\Scripts\python.exe scripts/eval_matrix.py --out $d --cost-only --cost-devices cpu cuda --base-port 8003
 ```
+
+The first line prints the evaluation folder (e.g. `results/2026-12-13`).
 
 **Success:** two `DONE cost/...` lines (64 battles each, about a minute), and RESULTS.md section 4 shows CPU and CUDA ms per decision with no **Provisional** note. If the note is still there, port 8002 was still up: close PokéChamp's server and run both lines again. Close window S1 afterwards.
 
@@ -608,13 +612,113 @@ Each worker's full output, including poke-env's warnings, is in `results\<date>\
 
 ### 8.6 Afterwards
 
-After 8.1 (and again after 8.2 or 8.4):
+After 8.1 (and again after 8.2 or 8.4), with `$d` from 8.2:
 
 ```powershell
-git add results/<date> results/RESULTS.md
-git commit -m "Evaluation matrix <date>: results, Elo, cost, RESULTS.md"
+git add $d results/RESULTS.md
+git commit -m "Evaluation matrix $d: results, Elo, cost, RESULTS.md"
 git pull --rebase
 git push
 ```
 
 Don't add `checkpoints\` or `results\checks\last.json`.
+
+## 9. Sunday night: overnight.py (2026-12-13)
+
+**Commit:** branch `ppo`, "Add ppo_seeds.py and overnight.py; check_all --cpu-only" or later.
+**Servers:** `overnight.py` starts and stops its own on **8003** and **8004** (one at a time, each with its own `pokemon-showdown\logs\port-<port>\`). PokéChamp keeps **8002** (entry 6) and your session server keeps **8000**. Don't touch either, and don't start anything on 8003-8004 yourself.
+**Runtime:** tonight is evaluation only, because all 9 runs are finished and get skipped: about 5 minutes for servers and calibration, then about **1.2 hours** of evaluation (130 cells, 52,816 battles, at the 13 battles/s measured this session with PokéChamp running). Started at 22:00, it should be done by about 23:30. `--until 07:00` only limits when new training runs may start.
+**Commit afterwards:** `results/runs`, the evaluation folder (e.g. `results/2026-12-13`), `results/RESULTS.md` and `results/overnight` (9.7).
+
+`overnight.py` does the whole night unattended:
+- It checks the 9 runs' configs (`ppo_seeds.py --check-only`) and starts 8003, then 8004.
+- It measures speed for about 3 minutes and writes `results\overnight\plan.json`: runs left, cells left, expected finish vs 07:00, and what would be left out.
+- It trains anything left (nothing tonight), then runs `eval_matrix.py --checkpoints-dir checkpoints/ppo --out <eval folder> --parallel 2 --base-port 8003`.
+- It copies every finished run's `config.json` and `log.csv` to `results\runs\`, checks with `git check-ignore` that nothing it wrote is ignored, prints the git commands and stops its two servers.
+
+The evaluation folder is chosen **once at launch** (`results/<date of launch>`, kept in `plan.json` as `eval_out`), so a night that crosses midnight stays in one folder. It restarts a server that dies, keeps Windows awake, and logs everything to `results\overnight\overnight.log`. `--parallel 2`, because PokéChamp shares the laptop.
+
+### 9.1 Before launch (about 21:50)
+
+- Plugged in. **Lid open**, or Settings > System > Power & battery > "Lid & power button controls" > "When I close the lid": **Do nothing** (on AC). `overnight.py` keeps Windows from sleeping when idle, but that doesn't stop the sleep the lid causes. Entry 1.3's `powercfg` lines set this too.
+- Windows Update paused (Settings > Windows Update > Pause updates).
+- PokéChamp's 6.3 run can keep going; it uses 8002 and the GPU, and overnight.py uses neither.
+
+Check that ports 8003 and 8004 are free (in any PowerShell window, from the repo root):
+
+```powershell
+8003,8004 | ForEach-Object { "{0}: {1}" -f $_, $(if (Test-NetConnection localhost -Port $_ -InformationLevel Quiet -WarningAction SilentlyContinue) { "IN USE" } else { "free" }) }
+```
+
+Both must say `free`. If one says `IN USE`, close the window running a server there (an old S1/S2 from entries 3-8). `overnight.py` checks this too and refuses to start if either is taken.
+
+### 9.2 Launch (about 22:00, standalone window O1)
+
+Open a standalone PowerShell window from the Start menu (not a VS Code terminal) and run:
+
+```powershell
+cd C:\Users\mmans\Desktop\PokeBot
+.venv\Scripts\python.exe scripts/overnight.py --parallel 2 --base-port 8003 --until 07:00
+```
+
+Leave the window open and don't click inside it (a click freezes its output until you press Esc).
+
+**What you should see in the first ~5 minutes:**
+- 9 lines `<run>  finished, skip`.
+- `Server 8003 is listening (logs: pokemon-showdown/logs/port-8003/, ...)`, then the same for 8004.
+- `Calibrating evaluation for about 180 s`, then `Evaluation: ~13 battles/s on 2 servers`.
+- The plan: `Runs: 9 of 9 finished, 0 left`, `Evaluation folder: results/2026-12-13`, `Evaluation: 130 of 130 cells left (52,816 battles, about 1.2 h) for 10 agents`, `Expected finish Sun 23:3x vs --until Mon 07:00: everything fits`.
+- Then `=== evaluating ===` and `[8003] DONE cells/...` lines.
+
+### 9.3 Checking on it
+
+From any PowerShell window at the repo root:
+
+```powershell
+Get-Content results\overnight\status.txt
+Get-Content results\overnight\overnight.log -Tail 20 -Wait
+```
+
+`status.txt` is rewritten every minute. It shows:
+- the phase
+- ETA vs 07:00
+- the evaluation folder
+- `Servers: 8003 up (0 restarts), 8004 up (0 restarts)`
+- each run's state
+- `Evaluation (BC + runs finished so far): N of 130 cells done`
+- `Failures: none`
+
+Stop the second command with Ctrl+C; it doesn't affect the job.
+
+### 9.4 Success
+
+The window ends with:
+- `=== done ===` and `Stopped server 8003` / `Stopped server 8004`
+- the git commands (9.7)
+- `Everything finished.`
+
+`echo $LASTEXITCODE` prints `0`. `results\overnight\summary.json` says `"ok": true`, and `results\RESULTS.md` has no `missing` in its tables (cost stays **provisional** until entry 8.4). On failure the window ends with `FAILURES:` and one line each, and the exit code is 1. It still copies the runs, checks git-ignore and prints the git commands.
+
+### 9.5 Training on another night
+
+The same command trains whatever isn't finished first: seed-major, 2 at a time. A failed run is retried once with `--resume`. No new run starts once the time left is less than one run plus the evaluation, and the plan lists those runs under "likely left out". Add `--all-rewards` for scratch-shaped, and `--seeds 0 1 2 3` for more seeds. `--dry-run` stops after the plan (it still starts the servers and calibrates).
+
+### 9.6 If interrupted
+
+Ctrl+C, a crash, a reboot or a closed window: the servers it started go with it (after a reboot, check 9.1's ports again). Rerun the **same command** in a standalone window. It skips finished runs and finished evaluation cells. Within a day of the first launch it reuses the same evaluation folder (it says `Re-using the unfinished evaluation folder ...`), so nothing is replayed. A server that dies during the night is restarted by itself (`Server 8003 exited ...; restarting it`, and the restart count in `status.txt`).
+
+### 9.7 In the morning: commit results/
+
+The window prints these commands with the real folder filled in. To rebuild them from `plan.json`:
+
+```powershell
+$d = (Get-Content results\overnight\plan.json | ConvertFrom-Json).eval_out; $d
+Get-Content results\overnight\summary.json
+git status --short results
+git add results/runs $d results/RESULTS.md results/overnight
+git commit -m "Overnight $d: evaluation matrix, RESULTS.md"
+git pull --rebase
+git push
+```
+
+`$d` is the evaluation folder (e.g. `results/2026-12-13`). There are no `.pt` files under `results/`. Don't add `checkpoints\`, `results\checks\` or `results\pokechamp\` (PokéChamp's results are committed by entry 6.5, then merged into RESULTS.md with 8.2, which uses the same `$d`).

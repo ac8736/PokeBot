@@ -5,7 +5,8 @@ PASS / FAIL / SKIP table.
 Checks come in three groups:
 
     offline   needs neither the server nor the data (environment, BC checkpoint, .gitignore, teams,
-              Showdown logs separate per port, PPO math, PokéChamp results loader, eval report rebuild)
+              Showdown logs separate per port, PPO math, PokéChamp results loader, eval report rebuild,
+              ppo_seeds config check, overnight plan)
     server    needs a Showdown server on localhost:8000 (smoke, actions, parity, BC strength, PPO runs,
               quick evaluation matrix)
     data      needs the PokéChamp battles in data/raw/gen9ou (skipped when they aren't there)
@@ -16,6 +17,7 @@ check's output. Send that file along when something fails.
 Run from the repo root (start the server first for the server group):
     .venv\\Scripts\\python.exe scripts/check_all.py
     .venv\\Scripts\\python.exe scripts/check_all.py --quick
+    .venv\\Scripts\\python.exe scripts/check_all.py --cpu-only      (while PokéChamp uses the GPU)
     .venv\\Scripts\\python.exe scripts/check_all.py --offline
     .venv\\Scripts\\python.exe scripts/check_all.py --only bc_loads gitignore
     .venv\\Scripts\\python.exe scripts/check_all.py --list
@@ -71,6 +73,12 @@ EVAL_MATRIX_CELLS = 36
 EVAL_ELO_CELLS = ("random__maxpower", "random__heuristic", "maxpower__heuristic", "bc__fake-s0")
 EVAL_SECTIONS = ("## 1.", "## 2a.", "## 2b.", "## 2c.", "## 3.", "## 4.", "## 5.", "## 6.")
 EVAL_QUICK_TIMEOUT_S = 2400
+
+#overnight_dry: an empty checkpoints folder (all 9 runs left), 5 battles/s per run, 2 servers, from 22:00
+OVERNIGHT_RATE = 5.0
+OVERNIGHT_RUNS = [f"{r}-s{s}" for s in (0, 1, 2) for r in ("bcppo-sparse", "scratch-sparse", "bcppo-shaped")]
+OVERNIGHT_EVAL_CELLS, OVERNIGHT_EVAL_BATTLES = 130, 52_816  #BC + 9 runs, as RUNBOOK entry 8 counts them
+PPO_SEEDS_RUN = "bcppo-sparse-s0"
 
 #Per-port Showdown logs (scripts/start_server.ps1 and .sh): the env var they set, and the marker of
 #the line they add to config/config.js
@@ -386,6 +394,69 @@ def check_eval_report_only(ctx: Context) -> str:
             f"(attached to {', '.join(attached)})")
 
 
+def run_script(args: list[str], timeout_s: int) -> subprocess.CompletedProcess:
+    """Run a script from the repo root with this Python; its stdout and stderr together."""
+    env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+    return subprocess.run([sys.executable, *args], cwd=PROJECT_ROOT, env=env, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", timeout=timeout_s)
+
+
+def check_ppo_seeds_config(ctx: Context) -> str:
+    """ppo_seeds.py --check-only: a finished run with other --threads is skipped; another budget stops it."""
+    root = ctx.tmp / "ppo_seeds_config"
+    config = json.loads(PPO_CONFIG.read_text(encoding="utf-8"))
+    run_dir = root / PPO_SEEDS_RUN
+    run_dir.mkdir(parents=True)
+    common = ["scripts/ppo_seeds.py", "--check-only", "--seeds", "0", "--recipes", "bcppo-sparse", "--out", str(root)]
+
+    (run_dir / "config.json").write_text(json.dumps({**config, "threads": 8, "port": 8123}), encoding="utf-8")
+    result = run_script(common, 300)
+    assert result.returncode == 0, f"--threads 8 counted as a mismatch:\n{tail(result.stdout)}"
+    assert f"{PPO_SEEDS_RUN}      finished, skip" in result.stdout, f"not skipped:\n{tail(result.stdout)}"
+
+    (run_dir / "config.json").write_text(json.dumps({**config, "budget_battles": 10000}), encoding="utf-8")
+    result = run_script(common, 300)
+    assert result.returncode == 1, f"a 10000-battle run was not refused (exit {result.returncode})"
+    assert "budget_battles 10000 (recipe wants 15000)" in result.stdout, f"unclear message:\n{tail(result.stdout)}"
+    return "other threads/port: skipped as finished; budget 10000: refused with budget_battles named"
+
+
+def check_overnight_dry(ctx: Context) -> str:
+    """overnight.py --dry-run with a fake calibration rate: plan.json for 9 runs from 22:00, fitting 07:00 but not 01:00."""
+    root = ctx.tmp / "overnight_dry"
+    plans = {}
+    for until in ("07:00", "01:00"):
+        overnight = root / f"until-{until.replace(':', '')}"
+        result = run_script(["scripts/overnight.py", "--dry-run", "--calibration-rate", str(OVERNIGHT_RATE),
+                             "--now", "22:00", "--until", until, "--parallel", "2",
+                             "--checkpoints-dir", str(root / "checkpoints"), "--overnight-dir", str(overnight),
+                             "--eval-out", str(root / "eval")], 300)
+        assert result.returncode == 0, f"--until {until}: exit {result.returncode}\n{tail(result.stdout)}"
+        plans[until] = json.loads((overnight / "plan.json").read_text(encoding="utf-8"))
+    assert not (root / "checkpoints").exists() or not any((root / "checkpoints").iterdir()), "a dry run trained"
+
+    plan = plans["07:00"]
+    names = [r["name"] for r in plan["runs"]["left"]]
+    assert names == OVERNIGHT_RUNS, f"runs left {names}, expected seed-major {OVERNIGHT_RUNS}"
+    assert abs(plan["run_hours"] - 15000 / OVERNIGHT_RATE / 3600) < 1e-3, f"run_hours {plan['run_hours']}"
+    e = plan["eval"]
+    assert (e["cells_total"], e["battles_total"]) == (OVERNIGHT_EVAL_CELLS, OVERNIGHT_EVAL_BATTLES), f"eval {e}"
+    starts = [r["start"] for r in plan["runs"]["left"]]
+    assert starts == sorted(starts) and starts[0].endswith("22:00"), f"run starts {starts}"
+    finish = datetime.fromisoformat(plan["expected_finish"])
+    assert datetime.fromisoformat(plan["now"]) < finish <= datetime.fromisoformat(plan["until"]), \
+        f"finish {finish} not between now and until"
+    assert plan["everything_fits"] and not plan["runs"]["left_out"], f"07:00 should fit: {plan['notes']}"
+
+    short = plans["01:00"]
+    assert not short["everything_fits"] and short["runs"]["left_out"], "01:00 should leave runs out"
+    assert short["runs"]["left_out"] == names[-len(short["runs"]["left_out"]):], \
+        f"left out {short['runs']['left_out']}: not the last runs of the queue"
+    assert datetime.fromisoformat(short["launch_deadline"]) < datetime.fromisoformat(short["until"])
+    return (f"9 runs, finish {finish:%H:%M} (fits 07:00); --until 01:00 leaves out "
+            f"{len(short['runs']['left_out'])} runs; eval {e['cells_total']} cells, {e['battles_total']:,} battles")
+
+
 def verify_bc_strength(output: str, ctx: Context) -> tuple[bool, str]:
     """Pass if the BC model won at least BC_MIN_WINS of its 16 greedy battles."""
     result = json.loads((ctx.tmp / "bc_strength.json").read_text())["results"]["heuristic/greedy"]
@@ -426,6 +497,12 @@ CHECKS = [
           "eval_matrix.py --report-only on tests/fixtures/eval_matrix + the PokéChamp fixture: no battles, "
           "PokéChamp column and Elo node (greedy)",
           function=check_eval_report_only),
+    Check("ppo_seeds_config", "offline",
+          "ppo_seeds.py --check-only: a finished run with other --threads is skipped, another budget is refused",
+          function=check_ppo_seeds_config),
+    Check("overnight_dry", "offline",
+          "overnight.py --dry-run --calibration-rate 5: plan.json for 9 runs fits 07:00, leaves runs out at 01:00",
+          function=check_overnight_dry),
     Check("smoke", "server", "scripts/smoke_test.py: one random battle finishes",
           command=["scripts/smoke_test.py"], expect="Winner:", timeout_s=300),
     Check("actions", "server", "scripts/test_actions.py: every chosen action maps to a legal order",
@@ -436,13 +513,13 @@ CHECKS = [
           expect="Live and replayed encodings match."),
     Check("bc_strength", "server", f"bc_play.py: bc-best wins >= {BC_MIN_WINS}/16 greedy vs the heuristic bot",
           command=lambda ctx: ["scripts/bc_play.py", "models/bc/bc-best/best.pt", "--opponents", "heuristic",
-                               "--modes", "greedy", "--n-per-pair", "1",
+                               "--modes", "greedy", "--n-per-pair", "1", "--device", "cpu",
                                "--json", str(ctx.tmp / "bc_strength.json")],
           verify=verify_bc_strength, timeout_s=600),
     Check("heldout_smoke", "server",
           f"bc_play.py --team-set heldout: all 16 greedy battles vs random start, bc-best wins >= {HELDOUT_MIN_WINS}",
           command=lambda ctx: ["scripts/bc_play.py", "models/bc/bc-best/best.pt", "--team-set", "heldout",
-                               "--opponents", "random", "--modes", "greedy", "--n-per-pair", "1",
+                               "--opponents", "random", "--modes", "greedy", "--n-per-pair", "1", "--device", "cpu",
                                "--json", str(ctx.tmp / "heldout_smoke.json")],
           verify=verify_heldout_smoke, timeout_s=600),
     Check("ppo_smoke", "server",
@@ -542,6 +619,9 @@ def parse_args() -> argparse.Namespace:
                              "(default: off)")
     parser.add_argument("--only", nargs="+", metavar="NAME",
                         help="only run these checks, by name (default: all)")
+    parser.add_argument("--cpu-only", action="store_true",
+                        help="hide the GPU from every check (CUDA_VISIBLE_DEVICES=-1), e.g. while PokéChamp uses it; "
+                             "the cuda parts then report skipped (default: off)")
     parser.add_argument("--list", action="store_true", help="list the checks and exit")
     args = parser.parse_args()
 
@@ -560,6 +640,11 @@ def main():
         for c in CHECKS:
             print(f"{c.name:{width}s} {c.group:8s} {c.about}")
         return
+
+    if args.cpu_only:
+        #Before any check imports torch; subprocesses inherit it
+        os.environ["CUDA_VISIBLE_DEVICES"] = "-1"  #"" would unset it on Windows
+        print("--cpu-only: the GPU is hidden from every check.\n")
 
     selected = [c for c in CHECKS
                 if (not args.only or c.name in args.only) and (not args.offline or c.group == "offline")]
@@ -602,6 +687,7 @@ def main():
         "argv": sys.argv[1:],
         "python": sys.version.split()[0],
         "server": server,
+        "cpu_only": args.cpu_only,
         "checks": [{"name": c.name, "group": c.group, "status": outcomes[c.name].status,
                     "seconds": round(outcomes[c.name].seconds, 1), "note": outcomes[c.name].note,
                     "output_tail": tail(outcomes[c.name].output)} for c in selected],
