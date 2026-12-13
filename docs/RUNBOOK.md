@@ -410,3 +410,46 @@ git push
 ```
 
 Don't add `checkpoints\` (git-ignored; the other models stay there) or `results\checks\last.json`.
+
+---
+
+## 5. Separate Showdown logs per port (2026-12-13)
+
+**Commit:** branch `ppo`, "Separate Showdown logs per port; add showdown_logs check" or later.
+**Runtime:** about 5 minutes.
+**Commit afterwards:** nothing.
+
+Last night all three servers (8003-8005) shared `pokemon-showdown\logs\`, so they raced on `logs\lastbattle.txt` (the `CRASH: ... ENOENT ... rename 'lastbattle.txt.NEW'` lines) and gave out the same battle numbers, overwriting each other's battle logs. Showdown's crash guard caught every crash and the servers kept serving (it never locks down at this commit). No training battle was lost: every run had 0 dropped battles. From now on, a server started on any port other than 8000 keeps its logs, battle logs and REPL sockets in `pokemon-showdown\logs\port-<port>\`. Port 8000 keeps `logs\`, which `test_parity.py` reads. This changes one line of Showdown's `config\config.js` (added by the start script), not the pinned commit or any game rule.
+
+Two chat-only files are still shared because the pinned Showdown hard-codes their paths: `config\chat-plugins\spotlights.json` (written by every server at midnight) and `seasons.json` (written by an hourly timer). With several servers up you may still see one `CRASH: ... spotlights.json.NEW` around midnight, or one for `seasons.json` on the hour. They're harmless: the crash guard catches them, and they don't touch battles.
+
+### 5.1 Restart servers started before this commit
+
+Close every server window still open from before this commit except 8000: last night's S1-S3 (8003-8005), and PokéChamp's 8002 if it's running. Until they're restarted they still write to the shared `logs\`. The 8000 window can stay: its logs don't move, and the new `config.js` line is already in place.
+
+### 5.2 Start servers one at a time
+
+Whenever you start servers (PokéChamp's 8002, evaluation on 8003+), start them **one after the other** in standalone windows and wait for `Worker 1 now listening on 0.0.0.0:<port>` before starting the next, for example:
+
+```powershell
+cd C:\Users\mmans\Desktop\PokeBot
+.\scripts\start_server.ps1 8002
+```
+
+**Success:** before Showdown starts, the script prints `Logs: C:\Users\mmans\Desktop\PokeBot\pokemon-showdown\logs\port-8002`. For port 8000 it prints `...\pokemon-showdown\logs`. To set up without starting a server: `.\scripts\start_server.ps1 -SetupOnly`.
+
+### 5.3 Check
+
+```powershell
+.venv\Scripts\python.exe scripts/check_all.py --only showdown_logs
+```
+
+**Success:** `showdown_logs` is `PASS` with `lastbattle.txt, battle logs and REPL sockets separate per port`. If it says the per-port logs line is missing, run `.\scripts\start_server.ps1 -SetupOnly` once and check again.
+
+### 5.4 If interrupted
+
+Everything here can be rerun. The start script adds its `config.js` line only once.
+
+### 5.5 Afterwards
+
+**Commit nothing.** The battle logs under `pokemon-showdown\` are git-ignored. Entry 4's commit (4.8: `results/runs/` for the 9 runs and `models/ppo/`) is separate and still to do if you haven't pushed it.

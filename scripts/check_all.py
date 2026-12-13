@@ -4,7 +4,8 @@ PASS / FAIL / SKIP table.
 
 Checks come in three groups:
 
-    offline   needs neither the server nor the data (environment, BC checkpoint, .gitignore, PPO math)
+    offline   needs neither the server nor the data (environment, BC checkpoint, .gitignore, teams,
+              per-port Showdown logs, PPO math)
     server    needs a Showdown server on localhost:8000 (smoke, actions, parity, BC strength, PPO runs)
     data      needs the PokéChamp battles in data/raw/gen9ou (skipped when they aren't there)
 
@@ -44,6 +45,7 @@ SCRIPTS_DIR = PROJECT_ROOT / "scripts"
 DATA_DIR = PROJECT_ROOT / "data" / "raw" / "gen9ou"
 RESULTS_FILE = PROJECT_ROOT / "results" / "checks" / "last.json"
 BC_CHECKPOINT = PROJECT_ROOT / "models" / "bc" / "bc-best" / "best.pt"
+SHOWDOWN_DIR = PROJECT_ROOT / "pokemon-showdown"
 
 #Lets this script import the pokebot package from the repo root
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -57,6 +59,19 @@ BC_ENCODER_VERSION = 3
 BC_PARAMS = 2_831_508
 BC_MIN_WINS = 12  #of 16 greedy battles against the heuristic bot (BC wins ~95%)
 HELDOUT_MIN_WINS = 12  #of 16 greedy battles against the random bot on the held-out teams
+
+#Per-port Showdown logs (scripts/start_server.ps1 and .sh): the env var they set, and the marker of
+#the line they add to config/config.js
+LOGS_DIR_VAR = "POKEBOT_SHOWDOWN_LOGSDIR"
+LOGS_DIR_MARKER = "//PokeBot: per-port logs (scripts/start_server)"
+#Showdown's own config loader and Monitor.logPath, run in node: where this process would write its logs
+SHOWDOWN_PATHS_JS = (
+    "global.Config = require('./dist/server/config-loader').load();"
+    "const {Monitor} = require('./dist/server/monitor');"
+    "console.log(JSON.stringify({logsdir: Config.logsdir || null, lastbattle: Monitor.logPath('lastbattle.txt').path,"
+    "battles: Monitor.logPath('2026-12/gen9ou/').path, repl: Config.replsocketprefix}));"
+    "process.exit(0);"
+)
 
 #Paths .gitignore must leave visible (outputs for the report), and paths it must keep hiding
 NOT_IGNORED = [
@@ -154,6 +169,53 @@ def check_teams(ctx: Context) -> str:
     return "\n".join([f"{len(paths)} teams valid for gen9ou, 6 Pokemon with 4 moves each", *lines])
 
 
+def showdown_paths(logs_dir: Path | None) -> dict:
+    """Showdown's log paths (resolved Paths, plus Config.logsdir) in a node process with LOGS_DIR_VAR = *logs_dir*."""
+    import shutil
+
+    node = shutil.which("node")
+    if node is None:
+        raise RuntimeError("node is not on PATH")
+    env = {k: v for k, v in os.environ.items() if k != LOGS_DIR_VAR}
+    if logs_dir is not None:
+        env[LOGS_DIR_VAR] = str(logs_dir)
+    result = subprocess.run([node, "-e", SHOWDOWN_PATHS_JS], cwd=SHOWDOWN_DIR, env=env, capture_output=True,
+                            text=True, timeout=120)
+    if result.returncode != 0:
+        raise RuntimeError(f"node exited {result.returncode}: {result.stderr.strip()[-500:]}")
+    paths = json.loads(result.stdout.strip().splitlines()[-1])
+    #Showdown resolves relative paths (e.g. the default "./logs/repl/") against its own folder
+    return {k: v if v is None or k == "logsdir" else (SHOWDOWN_DIR / v).resolve() for k, v in paths.items()}
+
+
+def check_showdown_logs(ctx: Context) -> str:
+    """Servers on different ports keep separate logs (lastbattle.txt, battle logs, REPL); port 8000 keeps logs/."""
+    config = SHOWDOWN_DIR / "config" / "config.js"
+    assert config.exists(), f"{config} is missing; run .\\scripts\\start_server.ps1 -SetupOnly"
+    count = config.read_text(encoding="utf-8").count(LOGS_DIR_MARKER)
+    assert count == 1, (f"config.js has the per-port logs line {count} times, expected once; "
+                        f"run .\\scripts\\start_server.ps1 -SetupOnly")
+
+    default = showdown_paths(None)
+    shared = (SHOWDOWN_DIR / "logs").resolve()
+    assert default["logsdir"] is None and default["lastbattle"] == shared / "lastbattle.txt" \
+        and default["repl"].is_relative_to(shared), \
+        f"without {LOGS_DIR_VAR}, logs must stay in {shared}: {default}"
+
+    #Two servers started on ports 8003 and 8004 (the folders needn't exist: nothing is written)
+    ports = {port: ctx.tmp / "showdown" / f"port-{port}" for port in (8003, 8004)}
+    paths = {port: showdown_paths(d) for port, d in ports.items()}
+    for port, d in ports.items():
+        got = paths[port]
+        for key in ("lastbattle", "battles", "repl"):
+            assert got[key].is_relative_to(d.resolve()), f"port {port}: {key} at {got[key]}, not in {d}"
+    for key in ("lastbattle", "battles", "repl"):
+        values = {paths[p][key] for p in ports} | {default[key]}
+        assert len(values) == 3, f"{key} is shared between servers: {values}"
+    return (f"lastbattle.txt, battle logs and REPL sockets separate per port "
+            f"(8000: logs/, others: logs/port-<port>/ via {LOGS_DIR_VAR})")
+
+
 def verify_bc_strength(output: str, ctx: Context) -> tuple[bool, str]:
     """Pass if the BC model won at least BC_MIN_WINS of its 16 greedy battles."""
     result = json.loads((ctx.tmp / "bc_strength.json").read_text())["results"]["heuristic/greedy"]
@@ -179,6 +241,9 @@ CHECKS = [
           function=check_gitignore),
     Check("teams", "offline", "every team in teams/splits.json passes the pinned validator, 6 Pokemon x 4 moves",
           function=check_teams),
+    Check("showdown_logs", "offline",
+          "Showdown servers on different ports keep separate logs and REPL sockets; port 8000 keeps logs/",
+          function=check_showdown_logs),
     Check("ppo_offline", "offline",
           "scripts/test_ppo.py --offline: masked math, GAE, rqid dedupe, critic warm-up, resume, shaped reward, "
           "golden update",

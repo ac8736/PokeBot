@@ -119,14 +119,22 @@ def spectator_view(lines: list[str]) -> list[str]:
     return out
 
 
-def find_log(battle_tag: str) -> Path:
-    """The server's log file for *battle_tag*, waiting a little for it to be written."""
+def find_log(battle_tag: str, since: float) -> Path:
+    """
+    The server's log file for *battle_tag*, written after *since* (a time.time()),
+    waiting a little for it to be written.
+
+    Battle numbers aren't unique over time (servers that shared logs/, a reset
+    lastbattle.txt), so an older log with the same name may exist: only a log
+    written since this run's battles started counts, and the newest wins.
+    """
     deadline = time.monotonic() + LOG_WAIT_S
     while True:
         #The file is named after the room without its "battle-" prefix
-        matches = list(LOGS_DIR.glob(f"*/*/*/{battle_tag.removeprefix('battle-')}.log.json"))
+        matches = [m for m in LOGS_DIR.glob(f"*/*/*/{battle_tag.removeprefix('battle-')}.log.json")
+                   if m.stat().st_mtime >= since]
         if matches:
-            return matches[0]
+            return max(matches, key=lambda m: m.stat().st_mtime)
         if time.monotonic() > deadline:
             raise FileNotFoundError(
                 f"No log for {battle_tag} in {LOGS_DIR}. Was the server started with "
@@ -135,9 +143,9 @@ def find_log(battle_tag: str) -> Path:
         time.sleep(0.2)
 
 
-def replay_encodings(battle_tag: str, username: str) -> dict[int, dict]:
-    """Encodings at the start of every turn, from the replayed log, for *username*'s side."""
-    record = json.loads(find_log(battle_tag).read_text())
+def replay_encodings(battle_tag: str, username: str, since: float) -> dict[int, dict]:
+    """Encodings at the start of every turn, from the replayed log (written after *since*), for *username*'s side."""
+    record = json.loads(find_log(battle_tag, since).read_text())
     text = "\n".join(spectator_view(record["log"])).lower()  #the dataset's logs are lowercased
 
     events = clean_log(text)
@@ -224,6 +232,7 @@ async def main():
     ]
 
     print(f"Playing {args.n_battles} battle(s) of {FORMAT}")
+    started = time.time() - 1.0  #1 s of slack for the file system's timestamp resolution
     await players[0].battle_against(players[1], n_battles=args.n_battles)
 
     mismatches = Counter()
@@ -232,7 +241,7 @@ async def main():
     known = Counter()  #how much of our own team the replay knew
     for player in players:
         for battle_tag, live_turns in player.records.items():
-            replay_turns = replay_encodings(battle_tag, player.username)
+            replay_turns = replay_encodings(battle_tag, player.username, started)
             for turn, live in live_turns.items():
                 if turn not in replay_turns:
                     mismatches["missing_turn"] += 1
