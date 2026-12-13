@@ -9,11 +9,16 @@ What gets recorded, per battle, as an ordered list of steps:
 - Actions are always sampled from the masked distribution.
 - No step when action_to_order falls back to Showdown's default (Struggle,
   Recharge, nothing legal) or when the mask is all False.
-- choose_move can run twice for one request (Showdown rejected the order and
-  asks again). Steps are deduped on battle.last_request["rqid"]: a repeat
-  replaces the pending step instead of appending one. Steps are never keyed by
+- choose_move can run twice for one decision when Showdown rejects the order:
+  "[Invalid choice]" makes poke-env ask again with the same request (same
+  rqid), and "[Unavailable choice]" (e.g. a move disabled by hidden info) makes
+  Showdown re-send the request with "update": true and a NEW rqid. Either way
+  the retry replaces the pending step instead of appending one, so the
+  rejected, never-played action is not trained on. Steps are never keyed by
   turn, since one turn can hold two of our decisions (a move, then a forced
   switch after a faint or U-turn).
+- Fallback steps and retries are counted (fallback_steps, repeat_requests),
+  as are dropped battles (dropped_empty, dropped_unfinished).
 - When a battle ends, its last step gets the terminal reward (+1 win, -1 loss,
   0 tie) and done=True. Battles with no steps, or that never finished (forfeited
   on a timeout), are dropped and counted.
@@ -94,7 +99,7 @@ class RolloutPlayer(PokeBotPlayer):
         self.opponent_name = opponent_name
         self.pending: dict[str, list[dict]] = {}  #battle tag -> steps so far
         self.trajectories: list[dict] = []        #finished battles since the last drain()
-        self.counts: Counter = Counter()          #won, lost, tied, dropped_empty, dropped_unfinished
+        self.counts: Counter = Counter()          #won, lost, tied, dropped_*, fallback_steps, repeat_requests
         self.forfeited: set[str] = set()          #tags we gave up on; never trained on
         self.dropped: set[str] = set()            #forfeited tags already counted
 
@@ -114,13 +119,19 @@ class RolloutPlayer(PokeBotPlayer):
 
     def record_step(self, battle: AbstractBattle, obs: dict, mask: np.ndarray, action: int,
                     logp: float, value: float, order: BattleOrder):
-        """Append, replace (same rqid) or drop (fallback order) this decision's step."""
-        rqid = (battle.last_request or {}).get("rqid")
+        """Append, replace (a retry of the pending decision) or drop (fallback order) this decision's step."""
+        request = battle.last_request or {}
+        rqid = request.get("rqid")
         steps = self.pending.setdefault(battle.battle_tag, [])
-        repeat = bool(steps) and rqid is not None and steps[-1]["rqid"] == rqid
+        #Same rqid: poke-env asked again after [Invalid choice]. "update": Showdown
+        #re-sent the request after [Unavailable choice], under a new rqid
+        repeat = bool(steps) and ((rqid is not None and steps[-1]["rqid"] == rqid) or bool(request.get("update")))
+        if repeat:
+            self.counts["repeat_requests"] += 1
 
         if isinstance(order, DefaultBattleOrder) or not mask.any():
             #Showdown picks this one, so it isn't ours to learn from
+            self.counts["fallback_steps"] += 1
             if repeat:
                 steps.pop()
             return
@@ -273,3 +284,6 @@ def reset_all(players: list[Player]):
     """reset_battles() on every player, so battle lists don't grow across iterations."""
     for player in players:
         player.reset_battles()
+        if isinstance(player, PokeBotPlayer):
+            #The bc opponent's timing list would otherwise grow for the whole run
+            player.decision_times_ms.clear()

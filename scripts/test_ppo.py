@@ -196,11 +196,11 @@ def test_rqid_dedupe():
                                        gamma=0.99, opponent_name="fake")
         battle = SimpleNamespace(battle_tag="battle-1", turn=5, won=None, last_request={})
 
-        def decide(rqid, legal, default=False):
+        def decide(rqid, legal, default=False, update=False):
             mask = np.zeros(NUM_ACTIONS, dtype=bool)
             mask[legal] = True
             state["mask"], state["default"] = mask, default
-            battle.last_request = {"rqid": rqid}
+            battle.last_request = {"rqid": rqid, **({"update": True} if update else {})}
             player.choose_move(battle)
             return player.pending.get(battle.battle_tag, [])
 
@@ -216,13 +216,20 @@ def test_rqid_dedupe():
         assert len(steps) == 2, "a fallback for a pending rqid must remove its step"
         steps = decide(4, [], default=True)  #nothing legal
         assert len(steps) == 2, "an all-False mask must not be recorded"
+        steps = decide(5, [1])
+        assert len(steps) == 3
+        steps = decide(6, [2], update=True)  #[Unavailable choice]: re-sent request, new rqid, "update"
+        assert len(steps) == 3 and steps[2]["action"] == 2 and steps[2]["rqid"] == 6, \
+            "an updated request must replace the rejected step, not add one"
         assert all(np.isfinite(s["logp"]) and s["logp"] <= 0 for s in steps)
 
         battle.won = True
         player._battle_finished_callback(battle)
         trajs, counts = player.drain()
         assert len(trajs) == 1 and counts["won"] == 1
-        assert trajs[0]["rewards"].tolist() == [0.0, 1.0] and trajs[0]["dones"].tolist() == [False, True]
+        assert [s["action"] for s in trajs[0]["steps"]] == [9, 10, 2]
+        assert trajs[0]["rewards"].tolist() == [0.0, 0.0, 1.0] and trajs[0]["dones"].tolist() == [False, False, True]
+        assert counts["repeat_requests"] == 3 and counts["fallback_steps"] == 2, counts
 
         #A tie, a battle with no steps, and a forfeited one
         tie = SimpleNamespace(battle_tag="battle-2", turn=1, won=None, last_request={})
@@ -239,11 +246,12 @@ def test_rqid_dedupe():
         assert counts["dropped_empty"] == 1 and counts["dropped_unfinished"] == 1, counts
     finally:
         rollout.encode_battle, rollout.legal_action_mask, rollout.action_to_order = originals
-    print("  rqid dedupe: ok (replace, remove on fallback, 2 steps in one turn, win/tie/dropped)")
+    print("  rqid dedupe: ok (replace on same rqid or update, remove on fallback, 2 steps in one turn, "
+          "counts, win/tie/dropped)")
 
 
 def test_critic_warmup():
-    """A critic-only update leaves the policy logits bit-identical and moves the value."""
+    """A critic-only update changes only value_head: policy logits and every other weight bit-identical."""
     torch.manual_seed(0)
     net, _ = load_checkpoint(BC_CHECKPOINT, "cpu")
     buf = golden_buffer(net, seed=7)
@@ -252,6 +260,7 @@ def test_critic_warmup():
     fixed = {k: torch.as_tensor(v) for k, v in buf.obs.items()}
     with torch.no_grad():
         logits_before, value_before = net(fixed)
+    weights_before = {k: v.clone() for k, v in net.state_dict().items()}
     #Weight decay on, so a frozen parameter that still got stepped would show
     optimizer = torch.optim.AdamW(net.parameters(), lr=1e-3, weight_decay=0.01)
     ppo_update(net, optimizer, buf, PPOConfig(kl_coef=0.1, minibatch=16), np.random.default_rng(0),
@@ -259,9 +268,12 @@ def test_critic_warmup():
     with torch.no_grad():
         logits_after, value_after = net(fixed)
     assert torch.equal(logits_before, logits_after), "critic warm-up changed the policy logits"
+    for k, v in net.state_dict().items():
+        if not k.startswith("value_head."):
+            assert torch.equal(v, weights_before[k]), f"critic warm-up changed {k}"
     assert not torch.equal(value_before, value_after), "critic warm-up didn't move the value head"
     assert all(p.requires_grad for p in net.parameters()), "parameters left frozen after warm-up"
-    print("  critic warm-up: ok (logits bit-identical, value moved)")
+    print("  critic warm-up: ok (only value_head changed, logits bit-identical, value moved)")
 
 
 def test_resume_state():
@@ -395,10 +407,14 @@ def run_online(quick: bool):
         assert r.returncode == 0, f"BC smoke run failed (exit {r.returncode})"
         rows = check_finished(out / "smoke", 2)
         assert [r_["critic_only"] for r_ in rows] == ["1", "0"]
+        import ppo_train
+        defaults = ppo_train.parse_args(["--run", "x", "--init", str(BC_CHECKPOINT)])
+        assert [float(r_["lr"]) for r_ in rows] == [defaults.critic_warmup_lr, defaults.lr], \
+            "warm-up must use --critic-warmup-lr, then --lr"
         for row in rows:
             assert float(row["ratio_dev_first"]) < RATIO_DEV_MAX, f"mean |ratio-1| {row['ratio_dev_first']}"
             assert abs(float(row["kl_to_bc_first"])) < KL_TO_BC_MAX, f"kl_to_bc {row['kl_to_bc_first']}"
-        print("  from BC: ok (2 iterations, ratio ~1 and KL to BC ~0 on the first minibatch)")
+        print("  from BC: ok (2 iterations, warm-up lr then --lr, ratio ~1 and KL to BC ~0 on the first minibatch)")
 
         if not quick:
             #2. From scratch
@@ -415,7 +431,7 @@ def run_online(quick: bool):
                 "the interrupted run should stop and write last.pt at iteration 1"
             assert len(log_rows(out / "smoke-resume")) == 1
             r = train(out, "smoke-resume", *args, "--resume")
-            assert r.returncode == 0 and "Resuming smoke-resume at iteration 1" in r.stdout, "resume failed"
+            assert r.returncode == 0 and "Resuming smoke-resume at iteration 2/2" in r.stdout, "resume failed"
             check_finished(out / "smoke-resume", 2)
             r = train(out, "smoke-resume", *args, "--resume")
             assert r.returncode == 0 and "already finished" in r.stdout

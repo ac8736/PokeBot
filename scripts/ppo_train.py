@@ -6,7 +6,12 @@ iteration plays --battles-per-iter battles (split across --opponents by weight)
 with a CPU copy of the network, then runs one PPO update; the two strictly
 alternate. A run stops after --budget-battles battles, the same for every run
 of the experiment. With --init, the first --critic-warmup-iters iterations
-train only the value head (they count toward the budget).
+train only the value head (policy frozen) at --critic-warmup-lr, then every
+parameter trains at --lr. Warm-up battles count toward --budget-battles: a
+15000-battle run from BC spends 5 x 256 = 1280 of them on the critic.
+
+Run names are <recipe>-s<seed>: bcppo-sparse-s0..2 (from BC) and
+scratch-sparse-s0..2 (from scratch).
 
 Showdown's battle RNG can't be seeded from here, so runs aren't bit-for-bit
 reproducible even with the same --seed (python, numpy and torch are seeded);
@@ -19,9 +24,9 @@ run under checkpoints/ppo also gets config.json and log.csv copied to
 results/runs/<run>/ for git.
 
 Start a server first (.\\scripts\\start_server.ps1 [port]), then from the repo root:
-    .venv\\Scripts\\python.exe scripts/ppo_train.py --run bc-sparse-s0 --init models/bc/bc-best/best.pt --seed 0
-    .venv\\Scripts\\python.exe scripts/ppo_train.py --run scratch-sparse-s0 --seed 0 --port 8001
-    .venv\\Scripts\\python.exe scripts/ppo_train.py --run bc-sparse-s0 --init models/bc/bc-best/best.pt --seed 0 --resume
+    .venv\\Scripts\\python.exe scripts/ppo_train.py --run bcppo-sparse-s0 --init models/bc/bc-best/best.pt --seed 0 --port 8003
+    .venv\\Scripts\\python.exe scripts/ppo_train.py --run scratch-sparse-s0 --seed 0 --port 8003
+    .venv\\Scripts\\python.exe scripts/ppo_train.py --run bcppo-sparse-s0 --init models/bc/bc-best/best.pt --seed 0 --port 8003 --resume
 """
 
 import argparse
@@ -69,7 +74,8 @@ TEAM_SET = "train"
 INTERRUPT_ENV = "POKEBOT_PPO_INTERRUPT"  #test hook: iteration (0-based) to interrupt after its first finished battle
 #Flags that must match when resuming, or the run would silently change recipe
 RESUME_KEYS = ("init", "reward", "opponents", "budget_battles", "battles_per_iter", "seed", "value_scale",
-               "gamma", "gae_lambda", "kl_coef", "kl_coef_final", "critic_warmup_iters", "lr")
+               "gamma", "gae_lambda", "kl_coef", "kl_coef_final", "critic_warmup_iters",
+               "critic_warmup_lr", "lr")
 
 #Windows SetThreadExecutionState flags
 ES_CONTINUOUS = 0x80000000
@@ -80,7 +86,7 @@ ES_SYSTEM_REQUIRED = 0x00000001
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the flags and fill in the defaults that depend on --init."""
     p = argparse.ArgumentParser(description="PPO fine-tuning of PokeBot against an opponent pool.")
-    p.add_argument("--run", required=True, help="run name, <recipe>-s<seed>, e.g. bc-sparse-s0 (output: <out>/<run>)")
+    p.add_argument("--run", required=True, help="run name, <recipe>-s<seed>, e.g. bcppo-sparse-s0 (output: <out>/<run>)")
     p.add_argument("--init", type=Path,
                    help="start from these weights, e.g. models/bc/bc-best/best.pt (default: none, from scratch)")
     p.add_argument("--reward", choices=list(REWARDS), default="sparse", help="reward function (default: sparse)")
@@ -104,7 +110,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--kl-coef-final", type=float, default=0.02,
                    help="KL coefficient at the end of the budget, decayed linearly (default: 0.02; 0 without --init)")
     p.add_argument("--critic-warmup-iters", type=int, default=5,
-                   help="first iterations that train only the value head, with --init (default: 5; 0 without --init)")
+                   help="first iterations that train only the value head, with --init; their battles count toward "
+                        "--budget-battles (default: 5; 0 without --init)")
+    #3e-4 left the warm-up value loss less than halfway to the value head's floor after 5
+    #iterations; 3e-3 reaches it in 2 without overfitting held-out rollouts
+    p.add_argument("--critic-warmup-lr", type=float, default=3e-3,
+                   help="learning rate of the value head during the critic warm-up iterations; --lr after them "
+                        "(default: 3e-3)")
     p.add_argument("--value-scale", type=float, default=1.5,
                    help="value targets are divided by this and critic outputs multiplied by it; keep it equal "
                         "across runs (default: 1.5)")
@@ -273,7 +285,8 @@ def log_fields(opponents: list[str]) -> list[str]:
     """log.csv columns."""
     return ["iteration", "battles", "decisions", "win_rate", *(f"win_{n}" for n in opponents),
             "policy_loss", "value_loss", "entropy", "approx_kl", "kl_to_bc", "clip_frac", "explained_var",
-            "kl_coef", "critic_only", "dropped", "timed_out", "ratio_dev_first", "kl_to_bc_first",
+            "kl_coef", "lr", "critic_only", "dropped", "timed_out", "fallback_steps", "repeat_requests",
+            "ratio_dev_first", "kl_to_bc_first",
             "seconds", "battles_per_s", "decisions_per_s", "hours"]
 
 
@@ -339,6 +352,7 @@ def train(args) -> int:
     config.update(opponent_weights=dict(args.opponent_pool), git_commit=git_commit(), hardware=detect_hardware(),
                   team_set=TEAM_SET, format=FORMAT, finished=False)
 
+    n_iters = math.ceil(args.budget_battles / args.battles_per_iter)
     progress = {"iteration": 0, "battles_done": 0, "seconds": 0.0, "kl_coef": kl_coef_at(0, args)}
     if args.resume and last_path.exists():
         state = torch.load(last_path, map_location="cpu", weights_only=False)
@@ -351,7 +365,8 @@ def train(args) -> int:
         del state
         progress = load_run_state(last_path, net, optimizer, np_rng, builders)
         trim_log(run_dir / "log.csv", progress["iteration"])
-        print(f"Resuming {args.run} at iteration {progress['iteration']} "
+        #Numbered like the "it N/M" lines: the next iteration to play
+        print(f"Resuming {args.run} at iteration {progress['iteration'] + 1}/{n_iters} "
               f"({progress['battles_done']:,} battles done)")
     (run_dir / "config.json").write_text(json.dumps(config, indent=2))
 
@@ -376,7 +391,6 @@ def train(args) -> int:
         pairs.append((learner, opponent))
     players = [p for pair in pairs for p in pair]
 
-    n_iters = math.ceil(args.budget_battles / args.battles_per_iter)
     fields = log_fields(names)
     log_path = run_dir / "log.csv"
     if not log_path.exists():
@@ -428,6 +442,9 @@ def train(args) -> int:
             buf.bc_logp = policy_log_probs(ref_net, buf)
             kl_coef = kl_coef_at(progress["battles_done"], args)
             critic_only = args.init is not None and it < args.critic_warmup_iters
+            lr = args.critic_warmup_lr if critic_only else args.lr
+            for group in optimizer.param_groups:
+                group["lr"] = lr
             cfg = PPOConfig(clip=args.clip, vf_coef=args.vf_coef, ent_coef=args.ent_coef, kl_coef=kl_coef,
                             value_scale=args.value_scale, ppo_epochs=args.ppo_epochs, minibatch=args.minibatch,
                             grad_clip=args.grad_clip)
@@ -453,8 +470,10 @@ def train(args) -> int:
                 **{k: stats[k] for k in ("policy_loss", "value_loss", "entropy", "approx_kl", "kl_to_bc",
                                          "clip_frac", "ratio_dev_first", "kl_to_bc_first")},
                 "explained_var": explained_variance(buf.value * args.value_scale, buf.ret),
-                "kl_coef": kl_coef, "critic_only": int(critic_only), "dropped": dropped,
-                "timed_out": int(timed_out), "seconds": seconds, "battles_per_s": n / seconds,
+                "kl_coef": kl_coef, "lr": lr, "critic_only": int(critic_only), "dropped": dropped,
+                "timed_out": int(timed_out),
+                "fallback_steps": sum(c["fallback_steps"] for c in per_opp.values()),
+                "repeat_requests": sum(c["repeat_requests"] for c in per_opp.values()), "seconds": seconds, "battles_per_s": n / seconds,
                 "decisions_per_s": len(buf) / seconds, "hours": progress["seconds"] / 3600,
             }
             with open(log_path, "a", newline="") as f:
@@ -472,7 +491,8 @@ def train(args) -> int:
             win_text = " ".join(f"{k} {v:.0%}" for k, v in wins.items())
             print(f"it {it + 1}/{n_iters} | {n} battles {len(buf)} dec | win {win_text} | "
                   f"pi {stats['policy_loss']:+.4f} v {stats['value_loss']:.4f} ent {stats['entropy']:.3f} "
-                  f"kl_bc {stats['kl_to_bc']:.4f}{' (critic only)' if critic_only else ''} | drop {dropped}"
+                  f"kl_bc {stats['kl_to_bc']:.4f} ev {row['explained_var']:.2f}{' (critic only)' if critic_only else ''} | "
+                  f"drop {dropped}"
                   f"{' TIMEOUT' if timed_out else ''} | {n / seconds:.2f} b/s | ETA {eta_h:.1f}h", flush=True)
     except BaseException as e:
         #last.pt first: only if the weights still match the last finished iteration
