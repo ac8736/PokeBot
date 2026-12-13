@@ -453,3 +453,64 @@ Everything here can be rerun. The start script adds its `config.js` line only on
 ### 5.5 Afterwards
 
 **Commit nothing.** The battle logs under `pokemon-showdown\` are git-ignored. Entry 4's commit (4.8: `results/runs/` for the 9 runs and `models/ppo/`) is separate and still to do if you haven't pushed it.
+
+## 6. PokéChamp head-to-head: BC today, bcppo-sparse-s0 tonight (2026-12-13)
+
+**Commit:** branch `ppo`, "Add PokeChamp head-to-head (serve, runner, loader)" or later.
+**Needs:** PokéChamp set up at `C:\Users\mmans\Desktop\pokechamp` (commit `f5c359e`, `uv sync` done) and Ollama with `llama3.1:8b`: steps 1-3 of [scripts/pokechamp/README.md](../scripts/pokechamp/README.md). Both were already in place for the smoke test.
+**Servers:** only the Showdown server on **8002**, in its own standalone window. Nothing on 8000 or 8003+ is needed, and nothing else should use the GPU while these run.
+**Runtime:** (a) until 21:30 plus the battle in progress (up to about 20 min); (b) until 10:00 plus the battle in progress.
+**Commit afterwards:** `results/pokechamp/*.jsonl` and `results/pokechamp/serve/` (6.4).
+
+PokéChamp (minimax, optimized path, K=2, temperature 0.3, `llama3.1:8b`, with the one bug fix described in the README) takes about 47 s per decision on the RTX 5060, against about 2 ms for ours, so a battle takes 15-22 minutes and **about 30-35 battles fit in 10 hours**. At about 30 battles the win rate's 95% interval is roughly ±17 points. `-N 100` stays as the target so a later session can add battles to the same files.
+
+### 6.1 Server on 8002
+
+Standalone window 1 (Start menu). Skip if it's already up:
+
+```powershell
+cd C:\Users\mmans\Desktop\PokeBot
+.\scripts\start_server.ps1 8002
+```
+
+Wait for `Worker 1 now listening on 0.0.0.0:8002`. Ollama runs in the background on its own (tray icon); `ollama list` should show `llama3.1:8b`.
+
+### 6.2 (a) Today: vs BC until 21:30
+
+Standalone window 2:
+
+```powershell
+cd C:\Users\mmans\Desktop\PokeBot
+.\scripts\pokechamp\run_vs_pokechamp.ps1 -Checkpoint models\bc\bc-best\best.pt -AgentName bc -N 100 -Until 21:30
+```
+
+**Success:** `PokeChamp is logged in.`, then one `Battle k/100` block per battle ending in `win/loss/tie in N turns vs <team>; ...`. Mostly `win`/`loss`; a few `timeout` or `error` are tolerated (they are left out of the win rate). It ends with `Past 21:30; starting no new battles` and `Our side finished (exit code 0)`, with about 30-35 lines in `results\pokechamp\bc.jsonl` for a full 10-hour block (fewer if started later). If something looks stuck, `Get-Content results\pokechamp\logs\bc-serve.log -Tail 20 -Wait` in another window shows PokéChamp's side live.
+
+### 6.3 (b) Tonight: vs bcppo-sparse-s0 until 10:00
+
+Only after window 2 has printed `Our side finished`. In the same window 2 (or a new standalone one):
+
+```powershell
+cd C:\Users\mmans\Desktop\PokeBot
+.\scripts\pokechamp\run_vs_pokechamp.ps1 -Checkpoint models\ppo\bcppo-sparse-s0\best.pt -AgentName bcppo-sparse-s0 -N 100 -Until 10:00
+```
+
+**Success:** as in 6.2, ending with `Past 10:00` and about 30-40 lines in `results\pokechamp\bcppo-sparse-s0.jsonl`. No split with scratch-sparse-s0: that needed 150+ battles per night.
+
+### 6.4 If interrupted
+
+Rerun the same command in a standalone window. It counts the lines already in `results\pokechamp\<agent>.jsonl` and carries on; nothing is overwritten. A battle cut off mid-game is not recorded, so at most one battle is lost. If PokéChamp's side crashes, the launcher restarts it after 15 s by itself. If the launcher says port 8002 is closed, start the server (6.1) first; if it says Ollama or the model is missing, start Ollama from the Start menu.
+
+### 6.5 Afterwards
+
+After each run (or both together the next morning):
+
+```powershell
+.venv\Scripts\python.exe -c "from pokebot.eval.pokechamp import load_pokechamp_results as L; import json; print(json.dumps(L('results/pokechamp'), indent=2))"
+git add results/pokechamp/*.jsonl results/pokechamp/serve/
+git commit -m "PokeChamp results: bc and bcppo-sparse-s0"
+git pull --rebase
+git push
+```
+
+The first line prints wins, losses, ties, timeouts, errors and the win rate with its 95% interval per agent. `results\pokechamp\logs\` is git-ignored on purpose (large console logs); don't force-add it.

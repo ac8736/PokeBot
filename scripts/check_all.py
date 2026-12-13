@@ -5,7 +5,7 @@ PASS / FAIL / SKIP table.
 Checks come in three groups:
 
     offline   needs neither the server nor the data (environment, BC checkpoint, .gitignore, teams,
-              per-port Showdown logs, PPO math)
+              per-port Showdown logs, PPO math, PokéChamp results loader)
     server    needs a Showdown server on localhost:8000 (smoke, actions, parity, BC strength, PPO runs)
     data      needs the PokéChamp battles in data/raw/gen9ou (skipped when they aren't there)
 
@@ -46,6 +46,7 @@ DATA_DIR = PROJECT_ROOT / "data" / "raw" / "gen9ou"
 RESULTS_FILE = PROJECT_ROOT / "results" / "checks" / "last.json"
 BC_CHECKPOINT = PROJECT_ROOT / "models" / "bc" / "bc-best" / "best.pt"
 SHOWDOWN_DIR = PROJECT_ROOT / "pokemon-showdown"
+POKECHAMP_FIXTURE_DIR = PROJECT_ROOT / "tests" / "fixtures" / "pokechamp"
 
 #Lets this script import the pokebot package from the repo root
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -86,6 +87,7 @@ STILL_IGNORED = [
     "checkpoints/ppo/x/best.pt",
     "pokemon-showdown/x.log",
     "results/checks/last.json",
+    "results/pokechamp/logs/x-serve.log",
 ]
 
 
@@ -216,6 +218,30 @@ def check_showdown_logs(ctx: Context) -> str:
             f"(8000: logs/, others: logs/port-<port>/ via {LOGS_DIR_VAR})")
 
 
+def check_pokechamp_loader(ctx: Context) -> str:
+    """load_pokechamp_results on the committed fixture: counts, win rate without timeouts/errors, Wilson CI, means."""
+    from pokebot.eval.pokechamp import load_pokechamp_results
+
+    results = load_pokechamp_results(POKECHAMP_FIXTURE_DIR)
+    #serve/ holds PokéChamp's own logs, which are not agents
+    assert sorted(results) == ["fixture-a", "fixture-b"], f"agents {sorted(results)}"
+    a = results["fixture-a"]
+    expected = {"wins": 3, "losses": 1, "ties": 1, "battles": 5, "timeouts": 1, "errors": 1,
+                "model": "llama3.1:8b", "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"}
+    wrong = {k: a[k] for k, v in expected.items() if a[k] != v}
+    assert not wrong, f"fixture-a: {wrong}; expected {expected}"
+    assert abs(a["win_rate"] - 0.6) < 1e-9, f"fixture-a win_rate {a['win_rate']}, expected 0.6 (3 of 5, ties not won)"
+    #Wilson 95% interval for 3/5, worked out by hand
+    assert all(abs(got - want) < 1e-3 for got, want in zip(a["ci95"], (0.2307, 0.8824))), f"ci95 {a['ci95']}"
+    #Means over every line with a value, timeouts and errors included; the null latency is skipped
+    assert abs(a["our_ms"] - 5.0) < 1e-9 and abs(a["pokechamp_ms"] - 25000.0) < 1e-9, \
+        f"our_ms {a['our_ms']}, pokechamp_ms {a['pokechamp_ms']}; expected 5.0 and 25000.0"
+    b = results["fixture-b"]
+    assert (b["battles"], b["losses"], b["win_rate"]) == (1, 1, 0.0), f"fixture-b: {b}"
+    return (f"fixture-a: {a['wins']}-{a['losses']}-{a['ties']} (+{a['timeouts']} timeout, {a['errors']} error), "
+            f"win rate {a['win_rate']:.2f}, CI [{a['ci95'][0]:.3f}, {a['ci95'][1]:.3f}]")
+
+
 def verify_bc_strength(output: str, ctx: Context) -> tuple[bool, str]:
     """Pass if the BC model won at least BC_MIN_WINS of its 16 greedy battles."""
     result = json.loads((ctx.tmp / "bc_strength.json").read_text())["results"]["heuristic/greedy"]
@@ -248,6 +274,10 @@ CHECKS = [
           "scripts/test_ppo.py --offline: masked math, GAE, rqid dedupe, critic warm-up, resume, shaped reward, "
           "golden update",
           command=["scripts/test_ppo.py", "--offline"], expect="All PPO offline tests passed.", timeout_s=600),
+    Check("pokechamp_loader", "offline",
+          "pokebot.eval.pokechamp on tests/fixtures/pokechamp: counts, timeouts/errors out of the win rate, "
+          "Wilson CI, latency means",
+          function=check_pokechamp_loader),
     Check("smoke", "server", "scripts/smoke_test.py: one random battle finishes",
           command=["scripts/smoke_test.py"], expect="Winner:", timeout_s=300),
     Check("actions", "server", "scripts/test_actions.py: every chosen action maps to a legal order",

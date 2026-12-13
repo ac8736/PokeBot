@@ -236,3 +236,6 @@ pokemon-showdown/
 
 # Except check results, which are per-machine (scripts/check_all.py rewrites them every run)
 /results/checks/
+
+# And PokéChamp's raw console output (prompts and LLM replies, large), kept only to debug a hung run
+/results/pokechamp/logs/
