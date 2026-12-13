@@ -1,0 +1,324 @@
+"""
+The project's single regression runner: runs every check and prints a
+PASS / FAIL / SKIP table.
+
+Checks come in three groups:
+
+    offline   needs neither the server nor the data (environment, BC checkpoint, .gitignore)
+    server    needs a Showdown server on localhost:8000 (smoke, actions, parity, BC strength)
+    data      needs the PokéChamp battles in data/raw/gen9ou (skipped when they aren't there)
+
+The results also go to results/checks/last.json, with the last lines of every
+check's output. Send that file along when something fails.
+
+Run from the repo root (start the server first for the server group):
+    .venv\\Scripts\\python.exe scripts/check_all.py
+    .venv\\Scripts\\python.exe scripts/check_all.py --quick
+    .venv\\Scripts\\python.exe scripts/check_all.py --offline
+    .venv\\Scripts\\python.exe scripts/check_all.py --only bc_loads gitignore
+    .venv\\Scripts\\python.exe scripts/check_all.py --list
+
+Adding a check takes one Check(...) entry in CHECKS: a name, a group, either a
+command (a script plus its arguments, run with this Python) or a function, and
+what counts as passing (exit code 0, plus optional required output text or a
+custom verify function).
+"""
+
+import argparse
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Callable
+
+#Paths
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS_DIR = PROJECT_ROOT / "scripts"
+DATA_DIR = PROJECT_ROOT / "data" / "raw" / "gen9ou"
+RESULTS_FILE = PROJECT_ROOT / "results" / "checks" / "last.json"
+BC_CHECKPOINT = PROJECT_ROOT / "models" / "bc" / "bc-best" / "best.pt"
+
+#Lets this script import the pokebot package from the repo root
+sys.path.insert(0, str(PROJECT_ROOT))
+
+#Constants
+GROUPS = ("offline", "server", "data")
+SERVER_HOST, SERVER_PORT = "localhost", 8000
+TAIL_LINES = 40  #lines of output shown for a failed check (and kept in last.json)
+
+BC_ENCODER_VERSION = 3
+BC_PARAMS = 2_831_508
+BC_MIN_WINS = 12  #of 16 greedy battles against the heuristic bot (BC wins ~95%)
+
+#Paths .gitignore must leave visible (outputs for the report), and paths it must keep hiding
+NOT_IGNORED = [
+    "results/runs/x/log.csv",
+    "results/overnight/overnight.log",
+    "results/pokechamp/x.jsonl",
+    "results/figures/x.png",
+    "models/ppo/x/best.pt",
+]
+STILL_IGNORED = [
+    "data/raw/gen9ou/x.parquet",
+    "checkpoints/ppo/x/best.pt",
+    "pokemon-showdown/x.log",
+    "results/checks/last.json",
+]
+
+
+#Registry
+@dataclass
+class Context:
+    """What a check may depend on: the --quick flag and a scratch folder for its files."""
+    quick: bool
+    tmp: Path
+
+
+@dataclass
+class Check:
+    """
+    One regression check.
+
+    Give either *command* (script path relative to the repo root plus arguments,
+    or a function of the Context returning that list; run with sys.executable)
+    or *function* (called with the Context; returns its output text and raises
+    to fail). A command passes when it exits 0, its output contains *expect*
+    (if given), and *verify* (if given) returns True.
+    """
+    name: str
+    group: str  #"offline", "server" or "data"
+    about: str  #one line for --list
+    command: list[str] | Callable[[Context], list[str]] | None = None
+    function: Callable[[Context], str] | None = None
+    expect: str | None = None
+    verify: Callable[[str, Context], tuple[bool, str]] | None = None  #(passed, note)
+    timeout_s: int = 1800
+
+
+#Check Functions
+def check_bc_loads(ctx: Context) -> str:
+    """The committed BC model loads under the current encoder and has the expected size."""
+    from pokebot.model import load_checkpoint
+
+    net, state = load_checkpoint(BC_CHECKPOINT)
+    params = sum(p.numel() for p in net.parameters())
+    output = f"{BC_CHECKPOINT.relative_to(PROJECT_ROOT).as_posix()}: encoder v{state['encoder_version']}, {params:,} params"
+    assert state["encoder_version"] == BC_ENCODER_VERSION, f"{output}; expected encoder v{BC_ENCODER_VERSION}"
+    assert params == BC_PARAMS, f"{output}; expected {BC_PARAMS:,} params"
+    return output
+
+
+def check_gitignore(ctx: Context) -> str:
+    """Report outputs aren't git-ignored, while data/, checkpoints/ and the server still are."""
+    #--no-index tests the rules themselves, whether or not the paths are tracked.
+    #Exit code 0 means some paths are ignored, 1 means none are, anything else is an error
+    result = subprocess.run(["git", "check-ignore", "--no-index", *NOT_IGNORED, *STILL_IGNORED],
+                            cwd=PROJECT_ROOT, capture_output=True, text=True)
+    if result.returncode not in (0, 1):
+        raise RuntimeError(f"git check-ignore failed: {result.stderr.strip()}")
+    ignored = set(result.stdout.split())
+    wrongly_ignored = [p for p in NOT_IGNORED if p in ignored]
+    wrongly_visible = [p for p in STILL_IGNORED if p not in ignored]
+    assert not wrongly_ignored, f"ignored but should be committed: {wrongly_ignored}"
+    assert not wrongly_visible, f"should still be ignored: {wrongly_visible}"
+    return f"{len(NOT_IGNORED)} output paths visible, {len(STILL_IGNORED)} private paths ignored"
+
+
+def verify_bc_strength(output: str, ctx: Context) -> tuple[bool, str]:
+    """Pass if the BC model won at least BC_MIN_WINS of its 16 greedy battles."""
+    result = json.loads((ctx.tmp / "bc_strength.json").read_text())["results"]["heuristic/greedy"]
+    note = f"{result['wins']}/{result['battles']} wins"
+    return result["battles"] == 16 and result["wins"] >= BC_MIN_WINS, note
+
+
+#Checks
+CHECKS = [
+    Check("env", "offline", "scripts/check_env.py exits 0 (package versions, GPU, a tensor op)",
+          command=["scripts/check_env.py"], timeout_s=120),
+    Check("bc_loads", "offline",
+          f"models/bc/bc-best/best.pt loads: encoder v{BC_ENCODER_VERSION}, {BC_PARAMS:,} params",
+          function=check_bc_loads),
+    Check("gitignore", "offline", "results/ and models/ppo/ are not git-ignored; data/, checkpoints/ still are",
+          function=check_gitignore),
+    Check("smoke", "server", "scripts/smoke_test.py: one random battle finishes",
+          command=["scripts/smoke_test.py"], expect="Winner:", timeout_s=300),
+    Check("actions", "server", "scripts/test_actions.py: every chosen action maps to a legal order",
+          command=["scripts/test_actions.py"], expect="All chosen actions mapped to legal orders.",
+          timeout_s=600),
+    Check("parity", "server", "scripts/test_parity.py: live and replayed encodings match (20 battles quick, else 100)",
+          command=lambda ctx: ["scripts/test_parity.py", "--n-battles", "20" if ctx.quick else "100"],
+          expect="Live and replayed encodings match."),
+    Check("bc_strength", "server", f"bc_play.py: bc-best wins >= {BC_MIN_WINS}/16 greedy vs the heuristic bot",
+          command=lambda ctx: ["scripts/bc_play.py", "models/bc/bc-best/best.pt", "--opponents", "heuristic",
+                               "--modes", "greedy", "--n-per-pair", "1",
+                               "--json", str(ctx.tmp / "bc_strength.json")],
+          verify=verify_bc_strength, timeout_s=600),
+    Check("replay", "data", "scripts/bc/check_replay.py --n 200: dataset logs replay through poke-env",
+          command=["scripts/bc/check_replay.py", "--n", "200"]),
+    Check("labels", "data", "scripts/bc/spot_check.py --verify --n 200: extracted labels match the logs",
+          command=["scripts/bc/spot_check.py", "--verify", "--n", "200"]),
+]
+
+
+#Running
+@dataclass
+class Outcome:
+    """What happened when one check ran."""
+    status: str  #"PASS", "FAIL" or "SKIP"
+    seconds: float = 0.0
+    note: str = ""
+    output: str = ""
+
+
+def server_is_up() -> bool:
+    """True if something accepts connections on localhost:8000."""
+    try:
+        with socket.create_connection((SERVER_HOST, SERVER_PORT), timeout=3):
+            return True
+    except OSError:
+        return False
+
+
+def run_command(check: Check, ctx: Context) -> Outcome:
+    """Run a command check with this Python and apply its pass rules."""
+    args = check.command(ctx) if callable(check.command) else check.command
+    env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+    try:
+        result = subprocess.run([sys.executable, *args], cwd=PROJECT_ROOT, env=env, timeout=check.timeout_s,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, encoding="utf-8", errors="replace")
+    except subprocess.TimeoutExpired as e:
+        output = e.output.decode("utf-8", "replace") if isinstance(e.output, bytes) else (e.output or "")
+        return Outcome("FAIL", note=f"timed out after {check.timeout_s}s", output=output)
+
+    output = result.stdout
+    if result.returncode != 0:
+        return Outcome("FAIL", note=f"exit code {result.returncode}", output=output)
+    if check.expect and check.expect not in output:
+        return Outcome("FAIL", note=f"output lacks {check.expect!r}", output=output)
+    if check.verify:
+        passed, note = check.verify(output, ctx)
+        return Outcome("PASS" if passed else "FAIL", note=note, output=output)
+    return Outcome("PASS", output=output)
+
+
+def run_check(check: Check, ctx: Context) -> Outcome:
+    """Run *check*, timing it. An exception fails the check and its traceback becomes the output."""
+    start = time.perf_counter()
+    try:
+        if check.function:
+            output = check.function(ctx)
+            outcome = Outcome("PASS", note=output.splitlines()[0] if output else "", output=output)
+        else:
+            outcome = run_command(check, ctx)
+    except Exception as e:
+        outcome = Outcome("FAIL", note=f"{type(e).__name__}: {e}"[:120], output=traceback.format_exc())
+    outcome.seconds = time.perf_counter() - start
+    return outcome
+
+
+def tail(text: str, n: int = TAIL_LINES) -> str:
+    """The last *n* lines of *text*."""
+    return "\n".join(text.rstrip().splitlines()[-n:])
+
+
+def git_commit() -> str:
+    """Short hash of HEAD, or "unknown" outside a git checkout."""
+    result = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=PROJECT_ROOT,
+                            capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else "unknown"
+
+
+#Arguments
+def parse_args() -> argparse.Namespace:
+    """Parse and check the command-line flags."""
+    parser = argparse.ArgumentParser(description="Run the project's regression checks.")
+    parser.add_argument("--offline", action="store_true",
+                        help="only run the offline group, no server needed (default: all groups)")
+    parser.add_argument("--quick", action="store_true",
+                        help="shorter runs where a check offers one, e.g. 20 parity battles instead of 100 "
+                             "(default: off)")
+    parser.add_argument("--only", nargs="+", metavar="NAME",
+                        help="only run these checks, by name (default: all)")
+    parser.add_argument("--list", action="store_true", help="list the checks and exit")
+    args = parser.parse_args()
+
+    names = [c.name for c in CHECKS]
+    unknown = [n for n in args.only or [] if n not in names]
+    if unknown:
+        parser.error(f"--only: unknown check(s) {', '.join(unknown)}; choose from {', '.join(names)}")
+    return args
+
+
+#Entry Point
+def main():
+    args = parse_args()
+    if args.list:
+        for c in CHECKS:
+            print(f"{c.name:12s} {c.group:8s} {c.about}")
+        return
+
+    selected = [c for c in CHECKS
+                if (not args.only or c.name in args.only) and (not args.offline or c.group == "offline")]
+    assert all(c.group in GROUPS for c in selected)
+
+    server = "not needed"
+    if any(c.group == "server" for c in selected):
+        server = "up" if server_is_up() else "down"
+        if server == "down":
+            print(f"No Showdown server on {SERVER_HOST}:{SERVER_PORT}. Start the server: .\\scripts\\start_server.ps1")
+            print("Server checks will be SKIPPED.\n")
+
+    outcomes: dict[str, Outcome] = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        ctx = Context(quick=args.quick, tmp=Path(tmp))
+        for i, check in enumerate(selected, 1):
+            if check.group == "server" and server == "down":
+                outcomes[check.name] = Outcome("SKIP", note="server not running")
+                continue
+            if check.group == "data" and not DATA_DIR.exists():
+                outcomes[check.name] = Outcome("SKIP", note=f"no {DATA_DIR.relative_to(PROJECT_ROOT).as_posix()}")
+                continue
+            print(f"[{i}/{len(selected)}] {check.name} ...", flush=True)
+            outcomes[check.name] = run_check(check, ctx)
+
+    #Table, then the output of every failure
+    print(f"\n{'Check':12s} {'Group':8s} {'Result':6s} {'Time':>8s}  Note")
+    for check in selected:
+        o = outcomes[check.name]
+        print(f"{check.name:12s} {check.group:8s} {o.status:6s} {o.seconds:7.1f}s  {o.note}")
+    failed = [c.name for c in selected if outcomes[c.name].status == "FAIL"]
+    for name in failed:
+        print(f"\n--- {name}: last {TAIL_LINES} lines of output ---")
+        print(tail(outcomes[name].output))
+
+    RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    RESULTS_FILE.write_text(json.dumps({
+        "time": datetime.now().isoformat(timespec="seconds"),
+        "commit": git_commit(),
+        "argv": sys.argv[1:],
+        "python": sys.version.split()[0],
+        "server": server,
+        "checks": [{"name": c.name, "group": c.group, "status": outcomes[c.name].status,
+                    "seconds": round(outcomes[c.name].seconds, 1), "note": outcomes[c.name].note,
+                    "output_tail": tail(outcomes[c.name].output)} for c in selected],
+    }, indent=1), encoding="utf-8")
+
+    counts = {s: sum(o.status == s for o in outcomes.values()) for s in ("PASS", "FAIL", "SKIP")}
+    print(f"\n{counts['PASS']} passed, {counts['FAIL']} failed, {counts['SKIP']} skipped. "
+          f"Wrote {RESULTS_FILE.relative_to(PROJECT_ROOT).as_posix()}")
+
+    #A missing server is a failure unless only the offline group was asked for
+    if failed or (server == "down" and not args.offline):
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

@@ -16,6 +16,7 @@
 | `scripts/check_env.py`     | Checks the Python environment (package versions, GPU)                                             |
 | `scripts/smoke_test.py`    | One battle between two built-in poke-env bots, to check the server works                          |
 | `scripts/test_actions.py`  | Checks the action mask, action-to-order mapping and slot orders over 3 battles                    |
+| `scripts/check_all.py`     | Runs every check below and prints a PASS / FAIL / SKIP table; writes `results/checks/last.json`   |
 | `scripts/bc/download.py`   | Downloads the PokéChamp dataset and keeps one format (gen9ou) for behavior cloning                |
 | `scripts/bc/build_vocab.py` | Rebuilds `pokebot/data/vocab.json` (only when starting fresh: it changes the ids)               |
 | `scripts/test_parity.py`   | Checks live battles and their replayed logs encode identically                                    |
@@ -30,6 +31,8 @@
 | `scripts/bc_play.py`       | Online evaluation: win rates against poke-env's bots or another checkpoint; can save HTML replays |
 | `docs/BC_PLAN.md`          | Plan for behavior cloning, with status and results                                                |
 | `docs/HANDOFF.md`          | Handoff guide: clean-machine setup, data, training, evaluation, and a starting plan for PPO       |
+| `docs/RUNBOOK.md`          | Step-by-step commands for the long jobs (training, full evaluations) and what to push afterwards  |
+| `models/bc/bc-best/`       | The behavior cloning model (`best.pt`, encoder v3) with its config, training log and test results |
 | `scripts/start_server.ps1` | Sets up and starts the local Showdown server (Windows PowerShell)                                 |
 | `scripts/start_server.sh`  | Sets up and starts the local Showdown server (Mac/Linux)                                          |
 | `teams/sample_gen9ou.txt`  | Default Gen 9 OU team                                                                             |
@@ -44,7 +47,7 @@
 
 PokeBot is a reinforcement learning agent for Pokémon Showdown's Gen 9 OU format, built on [poke-env](https://github.com/hsahovic/poke-env) and playing against a local Showdown server. The full project will train a policy/value network with behavior cloning and then PPO.
 
-**Note:** Without `--checkpoint` the demo uses an **untrained network with random weights**, which runs the whole pipeline end to end but doesn't play well. A behavior cloning checkpoint (trained on human Gen 9 OU ladder games, see [docs/BC_PLAN.md](docs/BC_PLAN.md)) picks the human's action 62.7% of the time on held-out games and beats `SimpleHeuristicsPlayer` about 94% of the time. Checkpoints aren't in git; train one with the steps in the Behavior Cloning section below.
+**Note:** Without `--checkpoint` the demo uses an **untrained network with random weights**, which runs the whole pipeline end to end but doesn't play well. A behavior cloning checkpoint (trained on human Gen 9 OU ladder games, see [docs/BC_PLAN.md](docs/BC_PLAN.md)) picks the human's action 62.6% of the time on held-out games and beats `SimpleHeuristicsPlayer` about 95% of the time in greedy play. That model is committed at `models/bc/bc-best/best.pt` ([its README](models/bc/bc-best/README.md) has the full results); other checkpoints go in the git-ignored `checkpoints/`.
 
 # Instructions
 
@@ -58,11 +61,10 @@ PokeBot is a reinforcement learning agent for Pokémon Showdown's Gen 9 OU forma
 
 Run everything from the repo root. [SETUP.md](SETUP.md) has a longer walkthrough.
 
-1. Clone the repo and switch to the demo branch
+1. Clone the repo (`main` is the default branch)
    ```
    git clone https://github.com/ac8736/PokeBot.git
    cd PokeBot
-   git checkout demo
    ```
 2. (Windows only) Allow PowerShell to run local scripts. Only needed once
    ```
@@ -77,7 +79,7 @@ Run everything from the repo root. [SETUP.md](SETUP.md) has a longer walkthrough
    pip install -r requirements.txt
    ```
 5. Check the environment with `python scripts/check_env.py`. It should print the Python, poke-env, torch and numpy versions and whether torch can see a GPU
-6. (Optional, NVIDIA GPU) `requirements.txt` installs the CPU build of torch. For the GPU build, run the line below (CUDA 13.2 build, tested on an RTX 5070 with driver 610.88; see [pytorch.org](https://pytorch.org/get-started/locally/) for other versions). `--force-reinstall` matters: without it pip keeps the CPU build, since the version number is the same
+6. (Optional, NVIDIA GPU, Windows) On Windows `requirements.txt` installs the CPU build of torch; on Linux PyPI's torch is already the CUDA build, so skip this step there. For the GPU build on Windows, run the line below (CUDA 13.2 build, tested on an RTX 5070 with driver 610.88; see [pytorch.org](https://pytorch.org/get-started/locally/) for other versions). `--force-reinstall` matters: without it pip keeps the CPU build, since the version number is the same
    ```
    python -m pip install --force-reinstall --no-deps torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
    ```
@@ -89,7 +91,10 @@ Start the server in a second terminal, since it keeps running:
 - Windows: `.\scripts\start_server.ps1`
 - Mac/Linux: `bash scripts/start_server.sh`
 
-The first start clones `smogon/pokemon-showdown` into `pokemon-showdown/`, runs `npm install` and creates `config/config.js`, so it takes a few minutes. Later starts go straight to the server. It's ready when it prints `Worker 1 now listening on 0.0.0.0:8000`. Battles can be watched at <http://localhost:8000>, and Ctrl+C stops the server. The script also turns on battle logs (`pokemon-showdown/logs/`), which `test_parity.py` needs.
+The first start clones `smogon/pokemon-showdown` into `pokemon-showdown/`, checks out the pinned commit, runs `npm install` and creates `config/config.js`, so it takes a few minutes. Later starts go straight to the server. It's ready when it prints `Worker 1 now listening on 0.0.0.0:8000`. Battles can be watched at <http://localhost:8000>, and Ctrl+C stops the server. The script also turns on battle logs (`pokemon-showdown/logs/`), which `test_parity.py` needs.
+
+- **Pinned version:** both scripts keep the server at Showdown commit `e5d26285a` (`$ShowdownCommit` in `start_server.ps1`, `SHOWDOWN_COMMIT` in `start_server.sh`; change both together), so every machine plays by the same rules. An existing `pokemon-showdown/` is moved to that commit (fetching it if needed), and `npm install` reruns only when `package-lock.json` changed (and once on an install made before the pin)
+- **More servers:** pass a port, e.g. `.\scripts\start_server.ps1 8001` in another terminal. Extra servers share the same `pokemon-showdown/` and don't re-clone or re-install
 
 ## Running the demo
 
@@ -107,7 +112,7 @@ python scripts/run_demo.py
 | `--team`      | Showdown team file, used by **both** players                                                                | `teams/sample_gen9ou.txt` for `gen9ou`, required for other non-random formats   |
 | `--verbose`   | Print every decision of the **first** battle                                                                | off                                                                             |
 | `--greedy`    | Always pick the most likely legal action instead of sampling                                                | off                                                                             |
-| `--checkpoint` | Trained weights to play with, e.g. `checkpoints/bc/v3-preview/best.pt`                                     | random weights                                                                  |
+| `--checkpoint` | Trained weights to play with, e.g. `models/bc/bc-best/best.pt`                                            | random weights                                                                  |
 | `--device`    | Where to run the network: `auto`, `cpu` or `cuda`. `auto` uses the GPU if there is one                       | `auto`                                                                          |
 
 Examples:
@@ -147,7 +152,7 @@ PokeBot vs random, 1 battle(s) of gen9ou
 Team: C:\Users\Kazi\Desktop\PokeBot\teams\sample_gen9ou.txt
 Network on: cpu
 --- Turn 1 ---
-Observation:  541 values in 5 arrays
+Observation:  553 values in 5 arrays
 Legal mask:   [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1]
 Top actions:
    6    9.9%  Spikes + Tera
@@ -175,6 +180,17 @@ How to read it:
 # Tests
 
 Start the server first. `check_env.py` is the only one that doesn't need it.
+
+`scripts/check_all.py` runs them all (plus a load check of the BC model, a `.gitignore` check and a short BC strength test) and prints a PASS / FAIL / SKIP table. Run it before committing:
+
+```
+.venv\Scripts\python.exe scripts/check_all.py            # everything (~2 min, needs the server)
+.venv\Scripts\python.exe scripts/check_all.py --quick    # 20 parity battles instead of 100
+.venv\Scripts\python.exe scripts/check_all.py --offline  # no server needed
+.venv\Scripts\python.exe scripts/check_all.py --list     # what each check does; --only NAME... runs a few
+```
+
+The dataset checks (`check_replay.py`, `spot_check.py`) only run when `data/raw/gen9ou/` exists. Results go to `results/checks/last.json`.
 
 | Script                    | What it checks                                                                                                       | Command                          |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------- |

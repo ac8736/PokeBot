@@ -64,8 +64,9 @@ Run these from the repo root.
 Both server scripts do the same thing, and they work from any directory:
 
 1. Clone [smogon/pokemon-showdown](https://github.com/smogon/pokemon-showdown) into `pokemon-showdown/` at the repo root (git-ignored), if it isn't there yet
-2. Run `npm install` if `node_modules` is missing
-3. Copy `config/config-example.js` to `config/config.js` if it doesn't exist
-4. Start the server with `node pokemon-showdown start --no-security 8000`
+2. Check out the pinned commit `e5d26285a` (fetching it first if the clone doesn't have it)
+3. Run `npm install` if `node_modules` is missing or `package-lock.json` changed since the last install
+4. Copy `config/config-example.js` to `config/config.js` if it doesn't exist, and turn on battle logs
+5. Start the server with `node pokemon-showdown start --no-security 8000`, or on the port given as the first argument (e.g. `.\scripts\start_server.ps1 8001` for a second server)
 
 `--no-security` turns off login and rate limits so local bots can battle freely, so only use it on a local server. The server is ready when it prints `Worker 1 now listening on 0.0.0.0:8000`. Battles can be watched at <http://localhost:8000>, and Ctrl+C stops the server.

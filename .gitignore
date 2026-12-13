@@ -225,3 +225,14 @@ pokemon-showdown/
 # Behavior cloning data and checkpoints (scripts/bc/download.py, training runs)
 /data/
 /checkpoints/
+
+# Report outputs: nothing under results/ or models/ppo/ is ignored, even files
+# the generic patterns above would catch (*.log, *.cover, ...). These come last
+# so they win; data/, checkpoints/ and pokemon-showdown/ stay ignored
+!/results/
+!/results/**
+!/models/ppo/
+!/models/ppo/**
+
+# Except check results, which are per-machine (scripts/check_all.py rewrites them every run)
+/results/checks/

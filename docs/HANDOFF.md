@@ -4,19 +4,19 @@ As of 2026-12-03. Behavior cloning (BC) is finished; the next step is PPO. The f
 
 ## Where Things Stand
 
-- **Starting checkpoint:** `checkpoints/bc/v3-preview/best.pt` (encoder v3), trained on 11.1M decisions from human Gen 9 OU ladder games rated 1400+
+- **Starting checkpoint:** `models/bc/bc-best/best.pt` (encoder v3, committed to git; best of 3 seeds on val, see [its README](../models/bc/bc-best/README.md)), trained on 11.1M decisions from human Gen 9 OU ladder games rated 1400+. The numbers below are from the earlier `v3-preview` run with the same settings; bc-best's test accuracies are within about 0.1 points of them (its README has its own)
 - **Imitation:** picks the human's action 62.7% of the time on the test split (top-3: 92.2%)
 - **Play (greedy, 224 battles each):** beats `SimpleHeuristicsPlayer` 94.6% and `MaxBasePowerPlayer` 97.3% of the time
 - **Plateau:** four BC experiments came out even (section 10.3 of BC_PLAN.md). The next gains should come from PPO
 
 ## Before You Start
 
-The owner needs to do these first:
+Done since this was written:
 
-- [ ] Commit and push this work to `bc-setup` (GitHub is still at `d92dfe8`)
-- [ ] Share `best.pt` (11 MB, git-ignored): commit it as an exception, attach it to a release, or send it. Without it, retrain (about 30 minutes)
-- [ ] Fix README setup step 1 (`git checkout demo` should be `bc-setup`)
-- [ ] Optional: pin the Showdown commit in `scripts/start_server.ps1` / `.sh`, which clone the latest server
+- [x] BC work merged to `main`, the only branch on GitHub (PPO work goes on `ppo`)
+- [x] The model is committed at `models/bc/bc-best/best.pt`, so no retraining is needed
+- [x] README setup step 1 fixed
+- [x] The Showdown server is pinned to commit `e5d26285a` in `scripts/start_server.ps1` / `.sh`
 
 | | Playing and evaluating | Training |
 | --- | --- | --- |
@@ -31,21 +31,21 @@ The owner needs to do these first:
 
 About 15 minutes. Run from the repo root (PowerShell; Mac/Linux in brackets).
 
-1. `git clone https://github.com/ac8736/PokeBot.git`, `cd PokeBot`, `git checkout bc-setup`
+1. `git clone https://github.com/ac8736/PokeBot.git`, `cd PokeBot` (`main` is the default branch)
 2. (Windows, once) `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 3. `py -m venv .venv` then `.venv\Scripts\Activate.ps1` (`python3 -m venv .venv` then `source .venv/bin/activate`)
 4. `python -m pip install --upgrade pip` then `pip install -r requirements.txt`
-5. (NVIDIA) Install the CUDA build of torch. `--force-reinstall` is required, or pip keeps the CPU build:
+5. (NVIDIA, Windows) Install the CUDA build of torch. `--force-reinstall` is required, or pip keeps the CPU build. On Linux, PyPI's torch is already the CUDA build, so skip this:
    ```
    python -m pip install --force-reinstall --no-deps torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
    ```
 6. `python scripts/check_env.py` should show `torch: 2.15.0+cu132` and `GPU: yes`
 7. In a second terminal: `.\scripts\start_server.ps1` (`bash scripts/start_server.sh`). Ready at `Worker 1 now listening on 0.0.0.0:8000`
-8. Tests:
+8. Tests: `python scripts/check_all.py` runs all of them and prints a PASS / FAIL / SKIP table. One by one:
    - `python scripts/smoke_test.py` prints a winner
    - `python scripts/test_actions.py` ends with `All chosen actions mapped to legal orders.`
    - `python scripts/test_parity.py --n-battles 100` ends with `Live and replayed encodings match.` (the one that matters most)
-9. With `best.pt` in place: `python scripts/bc_play.py checkpoints/bc/v3-preview/best.pt --opponents heuristic --modes greedy --n-per-pair 1` should win about 15 of 16
+9. `python scripts/bc_play.py models/bc/bc-best/best.pt --opponents heuristic --modes greedy --n-per-pair 1` should win about 15 of 16
 
 The server is needed for tests, `bc_play.py`, `run_demo.py` and PPO rollouts, not for data or BC training.
 
@@ -62,7 +62,7 @@ About 10 minutes on 16 cores, no server. Only needed to retrain BC or to reuse h
 
 ## Training BC
 
-`python scripts/bc_train.py --run v3-preview` reproduces the checkpoint in about 18 minutes on an RTX 5070 (about 1.8 minutes an epoch, stops after 9-10 epochs). Output: `checkpoints/bc/<run>/{best.pt, last.pt, log.csv, config.json}`.
+`python scripts/bc_train.py --run my-run` trains one model in about 18 minutes on an RTX 5070 (about 1.8 minutes an epoch, stops after 9-10 epochs); `python scripts/bc_seeds.py --prefix v3-seed --seeds 0 1 2` reproduces bc-best (three seeds, picked on val). Output: `checkpoints/bc/<run>/{best.pt, last.pt, log.csv, config.json}`.
 
 | Setting | Value |
 | --- | --- |
@@ -114,18 +114,18 @@ Value head: predicts the winner 69.3% of the time (62.9% in turns 1-5, 72.9% in 
 | `scripts/run_demo.py` | Verbose single battles (`--checkpoint --verbose`) | Debugging |
 | `teams/*.txt` | 4 validated Gen 9 OU teams | Training and eval |
 
-Load the starting point: `net, state = load_checkpoint("checkpoints/bc/v3-preview/best.pt", "cuda")`.
+Load the starting point: `net, state = load_checkpoint("models/bc/bc-best/best.pt", "cuda")`.
 
 ## Continuing With PPO
 
 A suggested plan, not a decided one. Nothing PPO-specific is written yet.
 
-1. **Actor-critic from BC.** Load `v3-preview/best.pt`. Keep illegal actions masked to -inf and compute log-probs from the masked distribution
+1. **Actor-critic from BC.** Load `models/bc/bc-best/best.pt`. Keep illegal actions masked to -inf and compute log-probs from the masked distribution
 2. **Warm up the critic first.** The BC value head is weak (69%). Train it alone for a few iterations before updating the policy
 3. **Rollouts on the local server** with many concurrent battles. Record observation, mask, action, log-prob and value per decision. Reward +1 / -1 at the end; any shaping should stay small
 4. **Opponents:** the heuristic bot and a frozen BC copy first, then self-play against a pool of past snapshots
 5. **Stay close to human play:** a decaying KL penalty toward the frozen BC policy, or BC loss on the human shards mixed in
-6. **Measure:** head to head against `v3-preview`, sampled play against the heuristic bot (most headroom), and `bc_eval.py` accuracy as a drift check
+6. **Measure:** head to head against `bc-best`, sampled play against the heuristic bot (most headroom), and `bc_eval.py` accuracy as a drift check
 
 Pitfalls:
 
