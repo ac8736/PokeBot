@@ -4,8 +4,8 @@ PASS / FAIL / SKIP table.
 
 Checks come in three groups:
 
-    offline   needs neither the server nor the data (environment, BC checkpoint, .gitignore)
-    server    needs a Showdown server on localhost:8000 (smoke, actions, parity, BC strength)
+    offline   needs neither the server nor the data (environment, BC checkpoint, .gitignore, PPO math)
+    server    needs a Showdown server on localhost:8000 (smoke, actions, parity, BC strength, PPO runs)
     data      needs the PokéChamp battles in data/raw/gen9ou (skipped when they aren't there)
 
 The results also go to results/checks/last.json, with the last lines of every
@@ -179,6 +179,9 @@ CHECKS = [
           function=check_gitignore),
     Check("teams", "offline", "every team in teams/splits.json passes the pinned validator, 6 Pokemon x 4 moves",
           function=check_teams),
+    Check("ppo_offline", "offline",
+          "scripts/test_ppo.py --offline: masked math, GAE, rqid dedupe, critic warm-up, resume, golden update",
+          command=["scripts/test_ppo.py", "--offline"], expect="All PPO offline tests passed.", timeout_s=600),
     Check("smoke", "server", "scripts/smoke_test.py: one random battle finishes",
           command=["scripts/smoke_test.py"], expect="Winner:", timeout_s=300),
     Check("actions", "server", "scripts/test_actions.py: every chosen action maps to a legal order",
@@ -198,6 +201,10 @@ CHECKS = [
                                "--opponents", "random", "--modes", "greedy", "--n-per-pair", "1",
                                "--json", str(ctx.tmp / "heldout_smoke.json")],
           verify=verify_heldout_smoke, timeout_s=600),
+    Check("ppo_smoke", "server",
+          "scripts/test_ppo.py --online: 2-iteration PPO runs from BC (quick: only this), scratch, resume, cuda",
+          command=lambda ctx: ["scripts/test_ppo.py", "--online", *(["--quick"] if ctx.quick else [])],
+          expect="All PPO online tests passed."),
     Check("replay", "data", "scripts/bc/check_replay.py --n 200: dataset logs replay through poke-env",
           command=["scripts/bc/check_replay.py", "--n", "200"]),
     Check("labels", "data", "scripts/bc/spot_check.py --verify --n 200: extracted labels match the logs",

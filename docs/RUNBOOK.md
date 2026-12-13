@@ -187,3 +187,116 @@ Just rerun 2.3; nothing is written except `results\checks\last.json`.
 **Push nothing** (leave `results\checks\last.json` uncommitted). Stop the server with Ctrl+C in Window 2.
 
 If anything failed, send Kazi: the command, the last ~60 lines of its output, and `results\checks\last.json`.
+
+---
+
+## 3. PPO, sparse reward: tonight's 6 runs (2026-12-12)
+
+**Pull:** branch `ppo`, the commit titled "Add PPO trainer (sparse reward)" or later.
+**Runtime:** about 5 minutes of setup and checks, then the runs go overnight. One run alone took about 45 minutes from BC and about 1 hour from scratch on Kazi's laptop (about 6 battles/s, 15,000 battles). Running 3 at once is slower per run, so plan on **3-6 hours** in total. Every iteration line ends with the run's `ETA`.
+**Pushes:** `results/runs/<run>/config.json` and `log.csv` for the 6 runs.
+
+There are 6 runs: the two recipes `bc-sparse` (starting from the BC model) and `scratch-sparse` (random weights), each with seeds 0, 1 and 2. Each run plays 15,000 battles against the heuristic, maxpower, random and BC bots on the 8 train teams, and writes to `checkpoints\ppo\<run>\`. When a run finishes, it copies `config.json` and `log.csv` to `results\runs\<run>\`. The script keeps Windows awake while it runs, but still do the power settings from 1.5.
+
+### 3.1 Print your specs
+
+```powershell
+$c = [Environment]::ProcessorCount; $gpu = (Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }) -join ", "; $n = if ($c -ge 6) { 3 } else { 2 }; "Cores (logical): $c   GPU: $gpu   -> use $n servers and $n training windows"
+```
+
+It says **3** (6+ cores) or **2**. You don't need the CUDA torch step: PPO's update runs on the CPU.
+
+### 3.2 Update (Window 1)
+
+```powershell
+git pull
+git log --oneline -1
+```
+
+### 3.3 Start the servers (one window each)
+
+With 3: open three more PowerShell windows (S1, S2, S3), `cd` to the repo root in each, and run one line per window:
+
+```powershell
+.\scripts\start_server.ps1 8000
+```
+```powershell
+.\scripts\start_server.ps1 8001
+```
+```powershell
+.\scripts\start_server.ps1 8002
+```
+
+With 2: only 8000 and 8001. Wait until each one prints `Worker 1 now listening on 0.0.0.0:<port>`. Leave them open all night.
+
+### 3.4 Run the checks (Window 1)
+
+```powershell
+.venv\Scripts\python.exe scripts/check_all.py --quick
+if ($LASTEXITCODE -eq 0) { "ALL CHECKS PASSED" } else { "CHECKS FAILED: send Kazi the output" }
+```
+
+**Success:** the new checks `ppo_offline` and `ppo_smoke` are `PASS`, and the last line reads `11 passed, 0 failed, 2 skipped`. Takes about 3 minutes. If anything fails, stop here and send Kazi the output.
+
+### 3.5 Launch the runs
+
+Every line already has `--resume`, so after an interruption the same line picks up where it stopped. Finished runs print `already finished` and the line moves on to its next run.
+
+**With 3 servers:** use three training windows (T1, T2, T3, each `cd`'d to the repo root), one line each:
+
+T1 (server 8000):
+```powershell
+.venv\Scripts\python.exe scripts/ppo_train.py --run bc-sparse-s0 --init models/bc/bc-best/best.pt --seed 0 --port 8000 --resume; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run scratch-sparse-s0 --seed 0 --port 8000 --resume }
+```
+T2 (server 8001):
+```powershell
+.venv\Scripts\python.exe scripts/ppo_train.py --run bc-sparse-s1 --init models/bc/bc-best/best.pt --seed 1 --port 8001 --resume; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run scratch-sparse-s1 --seed 1 --port 8001 --resume }
+```
+T3 (server 8002):
+```powershell
+.venv\Scripts\python.exe scripts/ppo_train.py --run bc-sparse-s2 --init models/bc/bc-best/best.pt --seed 2 --port 8002 --resume; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run scratch-sparse-s2 --seed 2 --port 8002 --resume }
+```
+
+**With 2 servers:** use two training windows with three runs each:
+
+T1 (server 8000):
+```powershell
+.venv\Scripts\python.exe scripts/ppo_train.py --run bc-sparse-s0 --init models/bc/bc-best/best.pt --seed 0 --port 8000 --resume; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run scratch-sparse-s0 --seed 0 --port 8000 --resume }; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run bc-sparse-s2 --init models/bc/bc-best/best.pt --seed 2 --port 8000 --resume }
+```
+T2 (server 8001):
+```powershell
+.venv\Scripts\python.exe scripts/ppo_train.py --run bc-sparse-s1 --init models/bc/bc-best/best.pt --seed 1 --port 8001 --resume; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run scratch-sparse-s1 --seed 1 --port 8001 --resume }; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run scratch-sparse-s2 --seed 2 --port 8001 --resume }
+```
+
+**What you'll see:** first `Run bc-sparse-s0: ...`, then one line per iteration (59 per run), like `it 12/59 | 256 battles 13000 dec | win heuristic 70% maxpower 85% random 95% bc 45% | ... | drop 0 | 5.5 b/s | ETA 0.7h`. The first 5 iterations of a BC run say `(critic only)`. Battles that get stuck are forfeited after 15 minutes and show as `drop N TIMEOUT`; the run then carries on. Occasional `WARNING - Popup message` lines are harmless.
+
+**Success:** each run ends with `Finished <run>: 15,000 battles ...` and `Copied config.json and log.csv to results/runs/<run>`, and in the end `results\runs\` has these 6 folders: `bc-sparse-s0`, `bc-sparse-s1`, `bc-sparse-s2`, `scratch-sparse-s0`, `scratch-sparse-s1`, `scratch-sparse-s2`.
+
+### 3.6 If interrupted
+
+Ctrl+C, a crash or a reboot: the run writes `checkpoints\ppo\<run>\last.pt` after every iteration (and again on Ctrl+C or a crash). Make sure that window's server is running (3.3), then paste the **same line** into the same training window. You'll see `Resuming <run> at iteration N`. If the error repeats, send Kazi what 3.8 lists.
+
+If it says `No Showdown server on localhost:<port>`, that window's server isn't running: restart it (3.3) and paste the line again.
+
+### 3.7 Afterwards: push the results
+
+When every training window is back at its prompt:
+
+```powershell
+git status --short results/runs
+git add results/runs/bc-sparse-s0 results/runs/bc-sparse-s1 results/runs/bc-sparse-s2 results/runs/scratch-sparse-s0 results/runs/scratch-sparse-s1 results/runs/scratch-sparse-s2
+git commit -m "PPO sparse runs: config and logs (6 runs)"
+git pull --rebase
+git push
+```
+
+Don't add `checkpoints\` (it's git-ignored, and the model files stay on your machine for now) or `results\checks\last.json`. Stop the servers with Ctrl+C.
+
+### 3.8 If something fails
+
+Send Kazi:
+
+- the command (the line you pasted, and which window)
+- the last ~60 lines of that window's output
+- `results\checks\last.json`
+- `checkpoints\ppo\<run>\log.csv` and `config.json` for the run that failed (and `debug_batch.pt` if one appeared there)
