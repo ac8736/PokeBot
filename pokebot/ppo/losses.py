@@ -8,8 +8,8 @@ even in the backward pass.
 
 The value head is a tanh in [-1, 1]. Every run uses --value-scale (default
 1.5): critic outputs are multiplied by it in GAE (buffer.compute_gae) and value
-targets are divided by it here, so returns up to 1.5 (a later shaped reward)
-fit, and all runs stay comparable.
+targets are divided by it here, so returns up to 1.5 (the shaped reward's
+G_t - Phi(s_t)) fit, and all runs stay comparable.
 """
 
 from dataclasses import dataclass

@@ -180,7 +180,8 @@ CHECKS = [
     Check("teams", "offline", "every team in teams/splits.json passes the pinned validator, 6 Pokemon x 4 moves",
           function=check_teams),
     Check("ppo_offline", "offline",
-          "scripts/test_ppo.py --offline: masked math, GAE, rqid dedupe, critic warm-up, resume, golden update",
+          "scripts/test_ppo.py --offline: masked math, GAE, rqid dedupe, critic warm-up, resume, shaped reward, "
+          "golden update",
           command=["scripts/test_ppo.py", "--offline"], expect="All PPO offline tests passed.", timeout_s=600),
     Check("smoke", "server", "scripts/smoke_test.py: one random battle finishes",
           command=["scripts/smoke_test.py"], expect="Winner:", timeout_s=300),
@@ -205,6 +206,9 @@ CHECKS = [
           "scripts/test_ppo.py --online: 2-iteration PPO runs from BC (quick: only this), scratch, resume, cuda",
           command=lambda ctx: ["scripts/test_ppo.py", "--online", *(["--quick"] if ctx.quick else [])],
           expect="All PPO online tests passed."),
+    Check("ppo_shaped_smoke", "server",
+          "scripts/test_ppo.py --shaped: |Phi| <= 0.5 on 200 real states, a 64-battle --reward shaped run from BC",
+          command=["scripts/test_ppo.py", "--shaped"], expect="All PPO shaped tests passed."),
     Check("replay", "data", "scripts/bc/check_replay.py --n 200: dataset logs replay through poke-env",
           command=["scripts/bc/check_replay.py", "--n", "200"]),
     Check("labels", "data", "scripts/bc/spot_check.py --verify --n 200: extracted labels match the logs",
@@ -307,7 +311,7 @@ def main():
     args = parse_args()
     if args.list:
         for c in CHECKS:
-            print(f"{c.name:14s} {c.group:8s} {c.about}")
+            print(f"{c.name:16s} {c.group:8s} {c.about}")
         return
 
     selected = [c for c in CHECKS
@@ -335,10 +339,10 @@ def main():
             outcomes[check.name] = run_check(check, ctx)
 
     #Table, then the output of every failure
-    print(f"\n{'Check':14s} {'Group':8s} {'Result':6s} {'Time':>8s}  Note")
+    print(f"\n{'Check':16s} {'Group':8s} {'Result':6s} {'Time':>8s}  Note")
     for check in selected:
         o = outcomes[check.name]
-        print(f"{check.name:14s} {check.group:8s} {o.status:6s} {o.seconds:7.1f}s  {o.note}")
+        print(f"{check.name:16s} {check.group:8s} {o.status:6s} {o.seconds:7.1f}s  {o.note}")
     failed = [c.name for c in selected if outcomes[c.name].status == "FAIL"]
     for name in failed:
         print(f"\n--- {name}: last {TAIL_LINES} lines of output ---")

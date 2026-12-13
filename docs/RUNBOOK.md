@@ -129,7 +129,9 @@ Rerun 2.2; nothing is written except `results\checks\last.json`.
 
 ---
 
-## 3. Tonight: sparse runs (2026-12-12)
+## 3. Tonight: sparse runs (2026-12-12) — SUPERSEDED by entry 4
+
+**Superseded: don't run this entry.** No training had started; entry 4 runs all 9 runs (sparse and shaped) tonight instead. Kept for the record.
 
 **Commit:** branch `ppo` with this session's changes (critic warm-up lr, the PPO review fixes, the laptop-only workflow), or later.
 **Runtime:** about 10 minutes of setup and the Ctrl+C test, then about **2-2.5 hours** for the two back-to-back runs in each window (plan for up to 3.5 h). Measured on this laptop at 256 battles per iteration: one run alone plays about 6.9 battles/s, two at once about 5.4 battles/s each. Three at once should be about 4.5 battles/s each, so **about 55-65 minutes per 15,000-battle run**. Every iteration line ends with that run's `ETA`.
@@ -260,3 +262,151 @@ git push
 ```
 
 Don't add `checkpoints\` (git-ignored; the other models stay there) or `results\checks\last.json`. **Leave the 8003-8005 servers running** for the shaped runs; close the T1-T3 windows.
+
+---
+
+## 4. Tonight: all 9 runs (2026-12-12)
+
+**Commit:** branch `ppo`, "Add potential-based shaped reward; RUNBOOK: all 9 runs tonight" or later.
+**Runtime:** about 15 minutes of setup (servers one at a time, the Ctrl+C test), then about **3-3.5 hours** for the three back-to-back runs in each window (plan for up to 4.5 h). Measured this session with three runs at once, 256 battles per iteration and the default pool: **4.3-5.0 battles/s each, about 4.6 on average**. So one 15,000-battle run takes **about 55-65 minutes** (scratch runs slow down a little as their battles get longer). Every iteration line ends with that run's `ETA`. Started at 23:30, all three windows should be done by about 03:00 (04:00 at the latest).
+**Commit afterwards:** `results/runs/` for the 9 runs, plus `models/ppo/bcppo-sparse-s0/` and `models/ppo/scratch-sparse-s0/` (4.8).
+
+The 9 runs are three recipes with seeds 0, 1 and 2:
+
+- `bcppo-sparse`: from the BC model, +1 / -1 / 0 at the end of a battle.
+- `bcppo-shaped`: from the BC model with `--reward shaped`: the same outcome plus potential-based shaping on HP and Pokémon left (Ng et al., 1999; Phi stays within ±0.5, so the critic's shaped returns stay within ±1.5 and `--value-scale 1.5` fits them).
+- `scratch-sparse`: random weights, sparse reward.
+
+Each run plays 15,000 battles against the default pool (heuristic 0.4, maxpower 0.2, random 0.1, bc 0.3) on the 8 train teams and writes to `checkpoints\ppo\<run>\`. A bcppo run spends its first 5 iterations (1,280 of its 15,000 battles) training only the critic. When a run finishes it copies `config.json` and `log.csv` to `results\runs\<run>\`. The flags are exactly the ones `ppo_seeds.py` will use (`--budget-battles 15000 --value-scale 1.5 --device cpu --threads 4`, default opponents, `--out` and `--critic-warmup-lr`), so it will recognize these runs and skip them.
+
+### 4.1 Power settings (first)
+
+- Plugged in.
+- Settings > System > Power & battery > Power mode: **Best performance**.
+- Sleep off on AC power, and closing the lid does nothing (once per machine; same as 1.3):
+
+```powershell
+powercfg /change standby-timeout-ac 0
+powercfg /change hibernate-timeout-ac 0
+powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
+powercfg /setactive SCHEME_CURRENT
+```
+
+- Settings > Windows Update > **Pause updates** (so it can't reboot overnight).
+
+The trainer also keeps Windows awake while it runs. **Don't click inside a running window**: a click starts a text selection, which freezes the program the next time it prints (the title bar then starts with "Select"). If that happens, press Esc.
+
+### 4.2 Start the servers, one at a time (3 standalone windows)
+
+The start script runs `npm install` when needed, and three at once can trip over each other, so start them **one after the other**. Open a standalone PowerShell window from the Start menu (not a VS Code terminal), S1, and run:
+
+```powershell
+cd C:\Users\mmans\Desktop\PokeBot
+.\scripts\start_server.ps1 8003
+```
+
+Wait until S1 prints `Worker 1 now listening on 0.0.0.0:8003`. Only then open S2 and run:
+
+```powershell
+cd C:\Users\mmans\Desktop\PokeBot
+.\scripts\start_server.ps1 8004
+```
+
+Wait for `Worker 1 now listening on 0.0.0.0:8004`, then open S3:
+
+```powershell
+cd C:\Users\mmans\Desktop\PokeBot
+.\scripts\start_server.ps1 8005
+```
+
+Wait for `Worker 1 now listening on 0.0.0.0:8005`. Leave all three open all night. Leave 8000 (sessions) and 8002 (PokéChamp) alone.
+
+### 4.3 Ctrl+C test (about 2 minutes, in window T1)
+
+Open a standalone window T1 for training (Start menu > Windows PowerShell), then:
+
+```powershell
+cd C:\Users\mmans\Desktop\PokeBot
+Remove-Item -Recurse -Force "$env:TEMP\pokebot-ctrlc" -ErrorAction SilentlyContinue
+.venv\Scripts\python.exe scripts/ppo_train.py --run ctrlc-test --budget-battles 128 --battles-per-iter 32 --opponents random:1 --out "$env:TEMP\pokebot-ctrlc" --port 8003
+```
+
+As soon as `it 1/4 | ...` appears, press **Ctrl+C** (iterations take only about 5-10 s here, so if `it 2/4` slips out first, that's fine). It prints `KeyboardInterrupt: wrote ...last.pt (iteration N)` and returns to the prompt within about 10 s. Then run the same command with `--resume`:
+
+```powershell
+.venv\Scripts\python.exe scripts/ppo_train.py --run ctrlc-test --budget-battles 128 --battles-per-iter 32 --opponents random:1 --out "$env:TEMP\pokebot-ctrlc" --port 8003 --resume
+```
+
+**Pass:** it prints `Resuming ctrlc-test at iteration 2/4 (32 battles done)` (one more than the last `it N/4` line before Ctrl+C), continues with `it 2/4`, and ends with `Finished ctrlc-test: 128 battles ...`. Running that last line once more prints `ctrlc-test already finished ...; nothing to do.` If the test fails, don't start the overnight runs. The temp folder needs no cleanup and nothing goes into `results\`.
+
+### 4.4 Launch the runs (3 standalone training windows)
+
+T1 is open already. Open T2 and T3 the same way and `cd C:\Users\mmans\Desktop\PokeBot` in each. Paste one line per window. Each line runs that seed's three trainings back to back: bcppo-sparse, then bcppo-shaped, then scratch-sparse, each starting only if the previous one succeeded (exit code 0). Pasting the same line again later skips finished runs (`already finished`, exit 0, so the line moves on) and resumes unfinished ones (every run has `--resume`, which also starts a run that hasn't begun).
+
+T1 (server 8003):
+```powershell
+.venv\Scripts\python.exe scripts/ppo_train.py --run bcppo-sparse-s0 --init models/bc/bc-best/best.pt --seed 0 --budget-battles 15000 --value-scale 1.5 --device cpu --threads 4 --port 8003 --resume; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run bcppo-shaped-s0 --init models/bc/bc-best/best.pt --reward shaped --seed 0 --budget-battles 15000 --value-scale 1.5 --device cpu --threads 4 --port 8003 --resume }; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run scratch-sparse-s0 --seed 0 --budget-battles 15000 --value-scale 1.5 --device cpu --threads 4 --port 8003 --resume }
+```
+T2 (server 8004):
+```powershell
+.venv\Scripts\python.exe scripts/ppo_train.py --run bcppo-sparse-s1 --init models/bc/bc-best/best.pt --seed 1 --budget-battles 15000 --value-scale 1.5 --device cpu --threads 4 --port 8004 --resume; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run bcppo-shaped-s1 --init models/bc/bc-best/best.pt --reward shaped --seed 1 --budget-battles 15000 --value-scale 1.5 --device cpu --threads 4 --port 8004 --resume }; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run scratch-sparse-s1 --seed 1 --budget-battles 15000 --value-scale 1.5 --device cpu --threads 4 --port 8004 --resume }
+```
+T3 (server 8005):
+```powershell
+.venv\Scripts\python.exe scripts/ppo_train.py --run bcppo-sparse-s2 --init models/bc/bc-best/best.pt --seed 2 --budget-battles 15000 --value-scale 1.5 --device cpu --threads 4 --port 8005 --resume; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run bcppo-shaped-s2 --init models/bc/bc-best/best.pt --reward shaped --seed 2 --budget-battles 15000 --value-scale 1.5 --device cpu --threads 4 --port 8005 --resume }; if ($LASTEXITCODE -eq 0) { .venv\Scripts\python.exe scripts/ppo_train.py --run scratch-sparse-s2 --seed 2 --budget-battles 15000 --value-scale 1.5 --device cpu --threads 4 --port 8005 --resume }
+```
+
+### 4.5 What healthy looks like
+
+Each run starts with `Run bcppo-sparse-s0: from models/bc/bc-best/best.pt, reward sparse, ...` (shaped runs say `reward shaped`, scratch runs `from scratch`), then one line per iteration (59 per run). A healthy bcppo line looks like this (measured this session, iteration 2 of a short run; the ETA is what a full run would show):
+
+```
+it 2/59 | 256 battles 13094 dec | win heuristic 54% maxpower 88% random 100% bc 49% | pi -0.0108 v 0.1022 ent 1.201 kl_bc 0.0014 ev 0.46 | drop 0 | 4.48 b/s | ETA 0.9h
+```
+
+- **bcppo, iterations 1-5** say `(critic only)`. `pi` and `kl_bc` are exactly 0 there, and `v` (value loss) should fall clearly, roughly 0.14 → 0.06-0.10.
+- **bcppo afterwards:** `kl_bc` rises slowly and should stay under about 0.1. `ent` stays around 1.0-1.3. The heuristic win rate hovers around 55-75% (it's noisy, about ±8 points per iteration).
+- **bcppo-shaped** looks like bcppo-sparse (same columns, similar `v` and `ev`; measured: `v` 0.14 → 0.10 over the first two iterations). Its critic predicts the shaped return, which differs from the sparse one by at most 0.5, so its `v` and `ev` aren't directly comparable with the sparse runs'; compare the recipes by win rates.
+- **scratch:** it starts at about 0-3% vs heuristic, 30-45% vs random and `ent` about 1.7, and the win rates climb slowly. `kl_bc` around 1.2 is normal (for scratch it only measures distance from BC, it isn't a penalty).
+- **Every run:** `drop 0` most of the time, about 4.3-5 b/s with three running, and `ev` (explained variance) mostly 0.3-0.7.
+- **Warning signs:** repeated `TIMEOUT`, `drop` above about 25 every iteration, b/s under 2, or `ent` falling below 0.3. A NaN stops the run by itself (`PPO loss is not finite ... debug_batch.pt`), and so does an `AssertionError: |Phi| = ...` in a shaped run (it shouldn't happen; keep the run folder and the window's output). Occasional `WARNING - Popup message` lines are harmless.
+
+`checkpoints\ppo\<run>\log.csv` gets one row per iteration with the same numbers and more: `win_rate` and `win_<opponent>`, `policy_loss`, `value_loss`, `entropy`, `approx_kl` (should stay below about 0.02), `kl_to_bc`, `clip_frac`, `explained_var`, `kl_coef` (0.1 decaying to 0.02 for bcppo, 0 for scratch), `lr` (0.003 in the 5 warm-up iterations, then 1e-05 for bcppo; 0.0003 for scratch), `critic_only`, `dropped`, `fallback_steps`, `repeat_requests`, `battles_per_s` and `hours`. `ratio_dev_first` must stay tiny (below 1e-3) on every row. A healthy row starts like `1,256,13094,0.640625,0.539216,...` (iteration, battles, decisions, win_rate, win_heuristic; measured); the iteration column counts 0 to 58 without gaps.
+
+**A run is finished when** its window prints `Copied config.json and log.csv to results/runs/<run>` and `Finished <run>: 15,000 battles in X h`. After that, `checkpoints\ppo\<run>\config.json` says `"finished": true` and `log.csv` has 59 data rows. A window is done when its scratch run has printed `Finished` and the prompt is back.
+
+### 4.6 If interrupted
+
+Ctrl+C, a crash or a reboot: the run writes `checkpoints\ppo\<run>\last.pt` after every iteration (and again on Ctrl+C or a crash), and the failed run stops the rest of that window's line. Make sure that window's server is running (4.2; after a reboot, start all three again, one at a time), then paste the **same line** into a standalone window. Finished runs print `already finished` and are skipped; the unfinished one prints `Resuming <run> at iteration N/59`; the rest follow.
+
+`No Showdown server on localhost:<port>` means that window's server isn't running: restart it (4.2) and paste the line again. If the same error comes back after resuming, keep `checkpoints\ppo\<run>\` as it is (including any `debug_batch.pt`) and bring the window's last ~60 lines to the next Claude Code session.
+
+### 4.7 In the morning: check all 9 finished
+
+```powershell
+foreach ($r in "bcppo-sparse","bcppo-shaped","scratch-sparse") { foreach ($s in 0,1,2) { "{0,-18} results: {1}" -f "$r-s$s", (Test-Path "results\runs\$r-s$s\log.csv") } }
+```
+
+All nine must say `True`. If one says `False`, paste its window's line again (4.6).
+
+### 4.8 Afterwards: the PPO models, the servers and the commit
+
+Copy the committed PPO models (about 11 MB each) with their config and log: `bcppo-sparse-s0`, and `scratch-sparse-s0` in case PokéChamp plays it:
+
+```powershell
+foreach ($r in "bcppo-sparse-s0","scratch-sparse-s0") { New-Item -ItemType Directory -Force "models\ppo\$r" | Out-Null; Copy-Item "checkpoints\ppo\$r\best.pt", "checkpoints\ppo\$r\config.json", "checkpoints\ppo\$r\log.csv" "models\ppo\$r\" }
+```
+
+Close the S1-S3 server windows (8003-8005) and the T1-T3 training windows. Leave 8000 and 8002 alone.
+
+Then commit and push:
+
+```powershell
+git status --short results/runs models/ppo
+git add results/runs/bcppo-sparse-s0 results/runs/bcppo-sparse-s1 results/runs/bcppo-sparse-s2 results/runs/bcppo-shaped-s0 results/runs/bcppo-shaped-s1 results/runs/bcppo-shaped-s2 results/runs/scratch-sparse-s0 results/runs/scratch-sparse-s1 results/runs/scratch-sparse-s2 models/ppo/bcppo-sparse-s0 models/ppo/scratch-sparse-s0
+git commit -m "PPO runs (sparse and shaped): configs, logs, bcppo-sparse-s0 and scratch-sparse-s0 models"
+git pull --rebase
+git push
+```
+
+Don't add `checkpoints\` (git-ignored; the other models stay there) or `results\checks\last.json`.

@@ -10,8 +10,12 @@ train only the value head (policy frozen) at --critic-warmup-lr, then every
 parameter trains at --lr. Warm-up battles count toward --budget-battles: a
 15000-battle run from BC spends 5 x 256 = 1280 of them on the critic.
 
-Run names are <recipe>-s<seed>: bcppo-sparse-s0..2 (from BC) and
-scratch-sparse-s0..2 (from scratch).
+--reward sparse gives +1 / -1 / 0 at the end of a battle; --reward shaped adds
+potential-based shaping on HP and Pokemon left (pokebot/ppo/reward.py), and
+the critic learns the shaped return. Keep --value-scale at 1.5 for both.
+
+Run names are <recipe>-s<seed>: bcppo-sparse-s0..2 and bcppo-shaped-s0..2
+(from BC) and scratch-sparse-s0..2 (from scratch).
 
 Showdown's battle RNG can't be seeded from here, so runs aren't bit-for-bit
 reproducible even with the same --seed (python, numpy and torch are seeded);
@@ -25,6 +29,7 @@ results/runs/<run>/ for git.
 
 Start a server first (.\\scripts\\start_server.ps1 [port]), then from the repo root:
     .venv\\Scripts\\python.exe scripts/ppo_train.py --run bcppo-sparse-s0 --init models/bc/bc-best/best.pt --seed 0 --port 8003
+    .venv\\Scripts\\python.exe scripts/ppo_train.py --run bcppo-shaped-s0 --init models/bc/bc-best/best.pt --reward shaped --seed 0 --port 8003
     .venv\\Scripts\\python.exe scripts/ppo_train.py --run scratch-sparse-s0 --seed 0 --port 8003
     .venv\\Scripts\\python.exe scripts/ppo_train.py --run bcppo-sparse-s0 --init models/bc/bc-best/best.pt --seed 0 --port 8003 --resume
 """
@@ -65,7 +70,7 @@ from pokebot.ppo.losses import PPOConfig, ppo_update  # noqa: E402
 from pokebot.ppo.opponents import (  # noqa: E402
     DEFAULT_OPPONENTS, RandomTeamBuilder, make_opponent, parse_opponents, split_battles,
 )
-from pokebot.ppo.reward import REWARDS, make_reward  # noqa: E402
+from pokebot.ppo.reward import DEFAULT_ALIVE_COEF, DEFAULT_HP_COEF, MAX_ABS_PHI, REWARDS, make_reward  # noqa: E402
 from pokebot.ppo.rollout import RolloutPlayer, abandon_unfinished, reset_all, run_rollout  # noqa: E402
 
 #Constants
@@ -73,8 +78,8 @@ FORMAT = "gen9ou"
 TEAM_SET = "train"
 INTERRUPT_ENV = "POKEBOT_PPO_INTERRUPT"  #test hook: iteration (0-based) to interrupt after its first finished battle
 #Flags that must match when resuming, or the run would silently change recipe
-RESUME_KEYS = ("init", "reward", "opponents", "budget_battles", "battles_per_iter", "seed", "value_scale",
-               "gamma", "gae_lambda", "kl_coef", "kl_coef_final", "critic_warmup_iters",
+RESUME_KEYS = ("init", "reward", "shaping_hp", "shaping_alive", "opponents", "budget_battles", "battles_per_iter",
+               "seed", "value_scale", "gamma", "gae_lambda", "kl_coef", "kl_coef_final", "critic_warmup_iters",
                "critic_warmup_lr", "lr")
 
 #Windows SetThreadExecutionState flags
@@ -90,6 +95,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--init", type=Path,
                    help="start from these weights, e.g. models/bc/bc-best/best.pt (default: none, from scratch)")
     p.add_argument("--reward", choices=list(REWARDS), default="sparse", help="reward function (default: sparse)")
+    p.add_argument("--shaping-hp", type=float, default=DEFAULT_HP_COEF,
+                   help=f"--reward shaped: weight of the mean-HP-fraction difference in Phi "
+                        f"(default: {DEFAULT_HP_COEF})")
+    p.add_argument("--shaping-alive", type=float, default=DEFAULT_ALIVE_COEF,
+                   help=f"--reward shaped: weight of the alive-count difference / 6 in Phi; the two weights "
+                        f"must sum to at most {MAX_ABS_PHI} (default: {DEFAULT_ALIVE_COEF})")
     p.add_argument("--opponents", default=DEFAULT_OPPONENTS,
                    help=f"opponent pool as name:weight,... from heuristic, maxpower, random, bc "
                         f"(default: {DEFAULT_OPPONENTS})")
@@ -151,6 +162,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         args.opponent_pool = parse_opponents(args.opponents)
     except ValueError as e:
         p.error(f"--opponents: {e}")
+    if args.shaping_hp < 0 or args.shaping_alive < 0 or args.shaping_hp + args.shaping_alive > MAX_ABS_PHI:
+        p.error(f"--shaping-hp and --shaping-alive must be >= 0 and sum to at most {MAX_ABS_PHI}, "
+                f"so |Phi| <= {MAX_ABS_PHI} and shaped returns fit --value-scale 1.5")
     if args.device == "cuda" and not torch.cuda.is_available():
         p.error("--device cuda was given, but torch can't see a GPU")
     for name in ("budget_battles", "battles_per_iter", "concurrency", "ppo_epochs", "minibatch", "save_every",
@@ -379,7 +393,8 @@ def train(args) -> int:
 
     #Players, created once per run: one learner per opponent, all sharing the rollout net
     common = dict(battle_format=FORMAT, server_configuration=server_configuration(args.port))
-    reward_fn = make_reward(args.reward)
+    reward_kwargs = {"hp_coef": args.shaping_hp, "alive_coef": args.shaping_alive} if args.reward == "shaped" else {}
+    reward_fn = make_reward(args.reward, **reward_kwargs)
     pairs = []
     for name, w in args.opponent_pool:
         slots = max(1, round(args.concurrency * w))
@@ -434,7 +449,8 @@ def train(args) -> int:
             if not trajectories:
                 raise RuntimeError(f"iteration {it} finished no battles ({dropped} dropped); is the server healthy?")
 
-            #Update
+            #Update. buf.reward holds the chosen reward (shaped or sparse), so GAE's
+            #returns, the critic's targets, are returns of that same reward
             phase = "update"
             buf = Buffer.from_trajectories(trajectories)
             buf.adv, buf.ret = compute_gae(buf.reward, buf.value, buf.done, args.gamma, args.gae_lambda,

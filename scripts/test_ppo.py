@@ -3,7 +3,9 @@ Tests for the PPO trainer (pokebot/ppo/ and scripts/ppo_train.py).
 
 Part A (--offline, no server): masked log-prob / entropy / KL, GAE against a
 hand-worked example, rqid dedupe on a fake battle, critic warm-up leaving the
-policy bit-identical, resume-state round trip, and a GOLDEN test: one sparse
+policy bit-identical, resume-state round trip, the shaped reward (shaping
+telescopes to -Phi(s_0) at gamma=1, Phi(terminal) = 0, the critic's targets are
+shaped returns G_t - Phi(s_t), Phi on fake battles), and a GOLDEN test: one sparse
 PPO update on a fixed synthetic buffer from the BC weights, compared to
 tests/fixtures/ppo_sparse_golden.npz (np.allclose, rtol 1e-4, atol 1e-5). With
 a CUDA GPU the same update also runs there (looser tolerance).
@@ -13,13 +15,19 @@ temp folder: from BC (ratio ~1 and KL to BC ~0 on the first minibatch), from
 scratch, interrupt + --resume + "already finished", and 1 iteration with
 --device cuda if there's a GPU. --quick runs the BC one only.
 
+Part C (--shaped, server on localhost:8000): |Phi| <= 0.5 on 200+ states
+recorded from real battles (BC vs the heuristic bot), then a 64-battle
+--reward shaped run from BC into a temp folder.
+
 From the repo root:
     .venv\\Scripts\\python.exe scripts/test_ppo.py --offline
     .venv\\Scripts\\python.exe scripts/test_ppo.py --online --quick
+    .venv\\Scripts\\python.exe scripts/test_ppo.py --shaped
     .venv\\Scripts\\python.exe scripts/test_ppo.py --write-golden
 """
 
 import argparse
+import asyncio
 import csv
 import json
 import os
@@ -51,8 +59,8 @@ from pokebot.model import PolicyValueNet, load_checkpoint  # noqa: E402
 from pokebot.ppo import rollout  # noqa: E402
 from pokebot.ppo.buffer import Buffer, compute_gae, policy_log_probs  # noqa: E402
 from pokebot.ppo.losses import PPOConfig, masked_entropy, masked_kl, masked_log_probs, ppo_update  # noqa: E402
-from pokebot.ppo.opponents import RandomTeamBuilder, parse_opponents, split_battles  # noqa: E402
-from pokebot.ppo.reward import SparseReward  # noqa: E402
+from pokebot.ppo.opponents import RandomTeamBuilder, make_opponent, parse_opponents, split_battles  # noqa: E402
+from pokebot.ppo.reward import MAX_ABS_PHI, ShapedReward, SparseReward, make_reward  # noqa: E402
 
 #Constants
 GOLDEN_RTOL, GOLDEN_ATOL = 1e-4, 1e-5
@@ -61,6 +69,7 @@ GOLDEN_SEED = 1234
 RATIO_DEV_MAX = 1e-3
 KL_TO_BC_MAX = 1e-4
 RUN_TIMEOUT_S = 900
+PHI_MIN_STATES = 200  #real recorded states |Phi| is checked on
 
 
 #Synthetic Data
@@ -339,6 +348,69 @@ def test_opponents():
     print("  opponents: ok")
 
 
+def fake_battle(ours: list[tuple[float | None, bool]], theirs: list[tuple[float | None, bool]]):
+    """A battle-like object with teams of (hp fraction or None for unknown, fainted) Pokémon."""
+    def mons(side):
+        return {f"p{i}": SimpleNamespace(current_hp=None if hp is None else round(hp * 100),
+                                         max_hp=None if hp is None else 100, fainted=fnt)
+                for i, (hp, fnt) in enumerate(side)}
+    return SimpleNamespace(team=mons(ours), opponent_team=mons(theirs))
+
+
+def test_shaped_reward():
+    """Shaping telescopes to -Phi(s_0) at gamma=1, Phi(terminal) = 0, returns are G_t - Phi(s_t), Phi on fakes."""
+    rng = np.random.default_rng(0)
+    shaped, sparse = ShapedReward(), SparseReward()
+    assert isinstance(make_reward("shaped"), ShapedReward) and make_reward("sparse").on_step(None) == 0.0
+
+    trajectories = []
+    for length in (1, 2, 7, 40):
+        for outcome in (1.0, -1.0, 0.0):
+            phi = rng.uniform(-MAX_ABS_PHI, MAX_ABS_PHI, length).astype(np.float32)
+            #gamma = 1: the shaping terms of a whole battle sum to -Phi(s_0)
+            terms = shaped.rewards(phi, outcome, 1.0) - sparse.rewards(phi, outcome, 1.0)
+            assert abs(terms.sum() + phi[0]) < 1e-5, f"shaping sums to {terms.sum()}, not -Phi(s_0) = {-phi[0]}"
+            #Phi(terminal) = 0: the last step's shaping is -Phi(s_last) only, whatever gamma
+            for gamma in (1.0, 0.99, 0.5):
+                last = shaped.rewards(phi, outcome, gamma)[-1]
+                assert abs(last - (outcome - phi[-1])) < 1e-6, f"last reward {last} != outcome - Phi(s_last)"
+            r = shaped.rewards(phi, outcome, 0.99)
+            dones = np.zeros(length, dtype=bool)
+            dones[-1] = True
+            steps = [{"obs": {"x": np.zeros(1, dtype=np.float32)}, "mask": np.ones(NUM_ACTIONS, dtype=bool),
+                      "action": 0, "logp": 0.0, "value": 0.0} for _ in range(length)]
+            trajectories.append({"steps": steps, "rewards": r, "dones": dones, "phi": phi, "outcome": outcome})
+
+    #The critic's targets (GAE returns, lambda = 1, zero values) are the SHAPED returns G_t - Phi(s_t),
+    #which stay within 1 + MAX_ABS_PHI = the value scale
+    buf = Buffer.from_trajectories(trajectories)
+    _, ret = compute_gae(buf.reward, buf.value, buf.done, 0.99, 1.0, 1.5)
+    expected = np.concatenate([t["outcome"] * 0.99 ** np.arange(len(t["phi"]) - 1, -1, -1) - t["phi"]
+                               for t in trajectories])
+    assert np.allclose(ret, expected, atol=1e-5), f"returns differ by {np.abs(ret - expected).max():.3g}"
+    assert np.abs(ret).max() <= 1 + MAX_ABS_PHI + 1e-6
+
+    #Phi on fake battles: equal sides, extremes, unseen and unknown-HP opponents at full HP, Illusion duplicates
+    full = [(1.0, False)] * 6
+    dead = [(0.0, True)] * 6
+    assert shaped.phi(fake_battle(full, full)) == 0.0
+    assert shaped.phi(fake_battle(full, [])) == 0.0, "unseen opponents must count as alive at full HP"
+    assert shaped.phi(fake_battle(full, [(None, False)] * 6)) == 0.0, "unknown HP must count as full"
+    assert abs(shaped.phi(fake_battle(dead, [])) + MAX_ABS_PHI) < 1e-9
+    assert abs(shaped.phi(fake_battle(full, dead)) - MAX_ABS_PHI) < 1e-9
+    half = shaped.phi(fake_battle([(0.5, False)] * 3 + [(0.0, True)] * 3, [(1.0, False)]))
+    assert abs(half - (0.25 * (0.25 - 1.0) + 0.25 * (3 - 6) / 6)) < 1e-9, half
+    assert abs(shaped.phi(fake_battle(full, dead + [(0.0, True)]))) <= MAX_ABS_PHI, "7 entries must stay bounded"
+    for bad in ((0.4, 0.2), (-0.1, 0.1)):
+        try:
+            ShapedReward(*bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"ShapedReward accepted coefficients {bad}")
+    print("  shaped reward: ok (sums to -Phi(s_0) at gamma=1, Phi(terminal)=0, returns G_t - Phi(s_t) "
+          "within 1.5, Phi on fake battles)")
+
+
 def test_golden():
     """One sparse PPO update matches the saved fixture (and, with a GPU, matches on CUDA too)."""
     if not GOLDEN.exists():
@@ -362,7 +434,7 @@ def run_offline():
     torch.set_num_threads(4)
     print("Part A: offline")
     for test in (test_masked_math, test_gae, test_rqid_dedupe, test_critic_warmup, test_resume_state,
-                 test_opponents, test_golden):
+                 test_opponents, test_shaped_reward, test_golden):
         test()
     print("All PPO offline tests passed.")
 
@@ -454,12 +526,71 @@ def run_online(quick: bool):
     print("All PPO online tests passed.")
 
 
+#Shaped Tests
+def phi_on_real_states(min_states: int = PHI_MIN_STATES) -> np.ndarray:
+    """Play BC (sampling) against the heuristic bot on port 8000 until *min_states* steps are recorded; their Phi."""
+    import ppo_train
+    from pokebot.accounts import unique_account
+
+    bc_net, _ = load_checkpoint(BC_CHECKPOINT, "cpu")
+    common = dict(battle_format=ppo_train.FORMAT, server_configuration=ppo_train.server_configuration(8000),
+                  max_concurrent_battles=4)
+    player = rollout.RolloutPlayer(account_configuration=unique_account("PhiTest"), net=bc_net,
+                                   reward_fn=ShapedReward(), gamma=0.99, opponent_name="heuristic",
+                                   team=RandomTeamBuilder.from_set("train", 1), **common)
+    opponent = make_opponent("heuristic", None, account_configuration=unique_account("Heuristic"),
+                             team=RandomTeamBuilder.from_set("train", 2), **common)
+    trajectories = []
+    for _ in range(10):
+        asyncio.run(player.battle_against(opponent, n_battles=4))
+        trajectories += player.drain()[0]
+        if sum(len(t["steps"]) for t in trajectories) >= min_states:
+            break
+    phi = np.array([s["aux"] for t in trajectories for s in t["steps"]], dtype=np.float64)
+    assert len(phi) >= min_states, f"only {len(phi)} states recorded"
+    for t in trajectories:
+        aux = np.array([s["aux"] for s in t["steps"]], dtype=np.float32)
+        assert abs(t["rewards"][-1] - (t["outcome"] - aux[-1])) < 1e-6, "Phi(terminal) must be 0"
+    return phi
+
+
+def run_shaped():
+    """Part C."""
+    print("Part C: shaped reward (server on localhost:8000)")
+    phi = phi_on_real_states()
+    assert np.abs(phi).max() <= MAX_ABS_PHI, f"|Phi| reached {np.abs(phi).max()}"
+    assert np.ptp(phi) > 0, "Phi never changed over the recorded battles"
+    print(f"  |Phi| <= {MAX_ABS_PHI} on {len(phi)} real states: ok "
+          f"(min {phi.min():+.3f}, max {phi.max():+.3f}, mean {phi.mean():+.3f})")
+
+    runs_before = set((PROJECT_ROOT / "results" / "runs").glob("*"))
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp)
+        r = train(out, "smoke-shaped", "--init", "models/bc/bc-best/best.pt", "--reward", "shaped",
+                  "--critic-warmup-iters", "1")
+        assert r.returncode == 0, f"shaped smoke run failed (exit {r.returncode})"
+        rows = check_finished(out / "smoke-shaped", 2)
+        config = json.loads((out / "smoke-shaped" / "config.json").read_text())
+        assert config["reward"] == "shaped" and config["value_scale"] == 1.5, config
+        assert sum(int(row["battles"]) for row in rows) == 64
+        assert [row["critic_only"] for row in rows] == ["1", "0"]
+        for row in rows:
+            assert float(row["ratio_dev_first"]) < RATIO_DEV_MAX, f"mean |ratio-1| {row['ratio_dev_first']}"
+            assert np.isfinite(float(row["value_loss"])), row
+    assert set((PROJECT_ROOT / "results" / "runs").glob("*")) == runs_before, \
+        "a smoke run outside checkpoints/ppo copied files to results/runs"
+    print("  64-battle --reward shaped run: ok (2 iterations, critic warm-up then full update)")
+    print("All PPO shaped tests passed.")
+
+
 #Entry Point
 def main():
     parser = argparse.ArgumentParser(description="Tests for the PPO trainer.")
     parser.add_argument("--offline", action="store_true", help="run part A, no server (default: off)")
     parser.add_argument("--online", action="store_true", help="run part B, server on port 8000 (default: off)")
     parser.add_argument("--quick", action="store_true", help="part B: the BC-init run only (default: off)")
+    parser.add_argument("--shaped", action="store_true",
+                        help="run part C, Phi on real states and a shaped run, server on port 8000 (default: off)")
     parser.add_argument("--write-golden", action="store_true",
                         help=f"recompute {GOLDEN.relative_to(PROJECT_ROOT).as_posix()} on the CPU and exit "
                              "(only after an intended change to sparse PPO)")
@@ -470,12 +601,14 @@ def main():
         np.savez(GOLDEN, **golden_update("cpu"))
         print(f"Wrote {GOLDEN}")
         return
-    if not (args.offline or args.online):
-        parser.error("give --offline, --online or both")
+    if not (args.offline or args.online or args.shaped):
+        parser.error("give --offline, --online, --shaped or several")
     if args.offline:
         run_offline()
     if args.online:
         run_online(args.quick)
+    if args.shaped:
+        run_shaped()
 
 
 if __name__ == "__main__":
