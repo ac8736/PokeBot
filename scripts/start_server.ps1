@@ -3,16 +3,22 @@
 #    .\scripts\start_server.ps1               (port 8000)
 #    .\scripts\start_server.ps1 8001          (a second server, in another window)
 #    .\scripts\start_server.ps1 -SetupOnly    (clone, pin, install and configure, but don't start)
+#    .\scripts\start_server.ps1 8003 -PrintLogsDir  (print the port's logs folder and exit; changes nothing)
 #Every server shares pokemon-showdown\, so one on a port other than 8000 keeps
-#its logs (lastbattle.txt, battle logs, errors.txt) and REPL sockets in
+#its logs (lastbattle.txt, battle logs, chat logs) and REPL sockets in
 #logs\port-<port>\ instead of logs\, or servers running at once would race on
 #the same files. Port 8000 keeps logs\, which scripts\test_parity.py reads.
+#The pinned Showdown can't move the rest, so every server still shares config\
+#(read only, except chat-plugins\spotlights.json at midnight and seasons.json
+#hourly: a harmless CRASH line at worst) and logs\errors.txt (append only).
 #Start servers one at a time: wait for "now listening" before the next.
+#Anything that starts servers (overnight.py too) runs this script with the port.
 #Keep in sync with start_server.sh.
 
 param(
     [int]$Port = 8000,   #port to listen on (default: 8000)
-    [switch]$SetupOnly   #set up without starting a server (default: off)
+    [switch]$SetupOnly,     #set up without starting a server (default: off)
+    [switch]$PrintLogsDir   #print the port's logs folder and exit, changing nothing (default: off)
 )
 
 $ErrorActionPreference = "Stop"  #stop at the first command that fails
@@ -34,6 +40,18 @@ $LogsDirLine = "if (process.env.$LogsDirVar) { exports.logsdir = process.env.$Lo
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $ServerDir = Join-Path $RepoRoot "pokemon-showdown"
 $InstallStamp = Join-Path $ServerDir "node_modules\.pokebot-lock-hash"  #package-lock.json hash of the last npm install
+
+#Logs folder: logs\ for port 8000, logs\port-<port>\ for any other port.
+#scripts\check_all.py (server_ports_isolated) reads it with -PrintLogsDir
+if ($Port -eq $DefaultPort) {
+    $LogsDir = Join-Path $ServerDir "logs"
+} else {
+    $LogsDir = Join-Path $ServerDir "logs\port-$Port"
+}
+if ($PrintLogsDir) {
+    Write-Output $LogsDir
+    exit 0
+}
 
 #Fail early with a clear message, since the server is a Node.js app
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
@@ -104,13 +122,11 @@ if ($SetupOnly) {
     exit 0
 }
 
-#6. Logs folder: logs\ for port 8000, logs\port-<port>\ for any other port, with
-#the subfolders Showdown expects in a logs folder
+#6. Point Showdown at the logs folder ($LogsDir, above), creating the
+#subfolders Showdown expects in a logs folder
 if ($Port -eq $DefaultPort) {
     Remove-Item "Env:$LogsDirVar" -ErrorAction SilentlyContinue
-    $LogsDir = Join-Path $ServerDir "logs"
 } else {
-    $LogsDir = Join-Path $ServerDir "logs\port-$Port"
     foreach ($Sub in "chat", "modlog", "repl", "tickets") {
         New-Item -ItemType Directory -Force (Join-Path $LogsDir $Sub) | Out-Null
     }

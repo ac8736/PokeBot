@@ -4,19 +4,29 @@
 #    bash scripts/start_server.sh               (port 8000)
 #    bash scripts/start_server.sh 8001          (a second server, in another terminal)
 #    bash scripts/start_server.sh --setup-only  (clone, pin, install and configure, but don't start)
+#    bash scripts/start_server.sh 8003 --print-logs-dir  (print the port's logs folder and exit; changes nothing)
 #Every server shares pokemon-showdown/, so one on a port other than 8000 keeps
-#its logs (lastbattle.txt, battle logs, errors.txt) and REPL sockets in
+#its logs (lastbattle.txt, battle logs, chat logs) and REPL sockets in
 #logs/port-<port>/ instead of logs/, or servers running at once would race on
 #the same files. Port 8000 keeps logs/, which scripts/test_parity.py reads.
+#The pinned Showdown can't move the rest, so every server still shares config/
+#(read only, except chat-plugins/spotlights.json at midnight and seasons.json
+#hourly: a harmless CRASH line at worst) and logs/errors.txt (append only).
 #Start servers one at a time: wait for "now listening" before the next.
+#Anything that starts servers (overnight.py too) runs this script with the port.
 #Keep in sync with start_server.ps1.
 
 set -e  #stop at the first command that fails
 
 PORT=8000         #port to listen on (default: 8000)
 SETUP_ONLY=false  #set up without starting a server (default: off)
+PRINT_LOGS_DIR=false  #print the port's logs folder and exit, changing nothing (default: off)
 for ARG in "$@"; do
-    if [ "$ARG" = "--setup-only" ]; then SETUP_ONLY=true; else PORT="$ARG"; fi
+    case "$ARG" in
+        --setup-only) SETUP_ONLY=true ;;
+        --print-logs-dir) PRINT_LOGS_DIR=true ;;
+        *) PORT="$ARG" ;;
+    esac
 done
 
 #Pinned Showdown commit, so every machine plays by the same rules and data.
@@ -35,6 +45,18 @@ exports.replsocketprefix = process.env.$LOGS_DIR_VAR + '/repl/'; } //PokeBot: pe
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SERVER_DIR="$REPO_ROOT/pokemon-showdown"
 INSTALL_STAMP="$SERVER_DIR/node_modules/.pokebot-lock-hash"  #package-lock.json hash of the last npm install
+
+#Logs folder: logs/ for port 8000, logs/port-<port>/ for any other port.
+#scripts/check_all.py (server_ports_isolated) reads it with --print-logs-dir
+if [ "$PORT" = "$DEFAULT_PORT" ]; then
+    LOGS_DIR="$SERVER_DIR/logs"
+else
+    LOGS_DIR="$SERVER_DIR/logs/port-$PORT"
+fi
+if [ "$PRINT_LOGS_DIR" = true ]; then
+    echo "$LOGS_DIR"
+    exit 0
+fi
 
 #Fail early with a clear message, since the server is a Node.js app
 if ! command -v node > /dev/null; then
@@ -95,13 +117,11 @@ if [ "$SETUP_ONLY" = true ]; then
     exit 0
 fi
 
-#6. Logs folder: logs/ for port 8000, logs/port-<port>/ for any other port, with
-#the subfolders Showdown expects in a logs folder
+#6. Point Showdown at the logs folder ($LOGS_DIR, above), creating the
+#subfolders Showdown expects in a logs folder
 if [ "$PORT" = "$DEFAULT_PORT" ]; then
     unset "$LOGS_DIR_VAR"
-    LOGS_DIR="$SERVER_DIR/logs"
 else
-    LOGS_DIR="$SERVER_DIR/logs/port-$PORT"
     for SUB in chat modlog repl tickets; do
         mkdir -p "$LOGS_DIR/$SUB"
     done

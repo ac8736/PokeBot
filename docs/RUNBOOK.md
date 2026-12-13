@@ -444,7 +444,7 @@ cd C:\Users\mmans\Desktop\PokeBot
 .venv\Scripts\python.exe scripts/check_all.py --only showdown_logs
 ```
 
-**Success:** `showdown_logs` is `PASS` with `lastbattle.txt, battle logs and REPL sockets separate per port`. If it says the per-port logs line is missing, run `.\scripts\start_server.ps1 -SetupOnly` once and check again.
+**Success:** `showdown_logs` is `PASS` with `lastbattle.txt, battle logs and REPL sockets separate per port`. (Since entry 7 this check is called `server_ports_isolated`; use entry 7.3.) If it says the per-port logs line is missing, run `.\scripts\start_server.ps1 -SetupOnly` once and check again.
 
 ### 5.4 If interrupted
 
@@ -514,3 +514,39 @@ git push
 ```
 
 The first line prints wins, losses, ties, timeouts, errors and the win rate with its 95% interval per agent. `results\pokechamp\logs\` is git-ignored on purpose (large console logs); don't force-add it.
+
+## 7. Showdown ports isolated: check and restart status (2026-12-13)
+
+**Commit:** branch `ppo`, "Add server_ports_isolated check; document shared Showdown files" or later.
+**Runtime:** under a minute. **Servers:** none needed for the check. Leave 8000 and 8002 running.
+**Commit afterwards:** nothing.
+
+### 7.1 What changed
+
+Nothing about how servers run. Entry 5's fix is unchanged: on any port but 8000, `start_server.ps1 <port>` sets `POKEBOT_SHOWDOWN_LOGSDIR`, and one line it adds to `pokemon-showdown\config\config.js` turns that into Showdown's `logsdir` and REPL socket folder, so `lastbattle.txt`, battle logs, chat logs and REPL sockets live in `pokemon-showdown\logs\port-<port>\`. Port 8000 keeps `logs\`. This session added:
+
+- `-PrintLogsDir` (`--print-logs-dir` in the `.sh` twin), which prints a port's logs folder and exits without changing anything, e.g. `.\scripts\start_server.ps1 8003 -PrintLogsDir`.
+- The check `server_ports_isolated` (replaces `showdown_logs`). It asks the start script for the folders of 8000, 8003 and 8004, then loads Showdown's own config with each one, and passes only if every port's `lastbattle.txt`, battle logs and REPL sockets are in its own folder.
+- Corrected comments: `logs\errors.txt` is **not** per port. Showdown fixes that path before it reads `config.js`, so every server appends to the same file. Appending doesn't race the way `lastbattle.txt`'s rename did. Still shared, as entry 5 said: `config\` (`spotlights.json` at midnight, `seasons.json` hourly, at worst a harmless `CRASH` line).
+
+`overnight.py` (not written yet) will start its servers by running `start_server.ps1 <port>` on 8003+, one at a time, so it gets the same folders.
+
+### 7.2 Restarts
+
+None needed. **8000** (started 12 Dec, 20:46) uses `logs\` by design, before and after the fix. **8002** (started 13 Dec, 09:44, after entry 5's commit) already writes to `logs\port-8002\`. If you ever start PokéChamp's 8002 from an older checkout, check that the window printed `Logs: ...\logs\port-8002` before Showdown started.
+
+### 7.3 Check
+
+```powershell
+.venv\Scripts\python.exe scripts/check_all.py --only server_ports_isolated
+```
+
+**Success:** `server_ports_isolated` is `PASS` with `3 ports, separate logs folders via POKEBOT_SHOWDOWN_LOGSDIR`. If it says the per-port logs line is missing, run `.\scripts\start_server.ps1 -SetupOnly` once and check again.
+
+### 7.4 If interrupted
+
+Rerun the check; it writes nothing.
+
+### 7.5 Afterwards
+
+**Commit nothing.**

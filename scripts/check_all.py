@@ -5,7 +5,7 @@ PASS / FAIL / SKIP table.
 Checks come in three groups:
 
     offline   needs neither the server nor the data (environment, BC checkpoint, .gitignore, teams,
-              per-port Showdown logs, PPO math, PokéChamp results loader)
+              Showdown logs separate per port, PPO math, PokéChamp results loader)
     server    needs a Showdown server on localhost:8000 (smoke, actions, parity, BC strength, PPO runs)
     data      needs the PokéChamp battles in data/raw/gen9ou (skipped when they aren't there)
 
@@ -64,6 +64,8 @@ HELDOUT_MIN_WINS = 12  #of 16 greedy battles against the random bot on the held-
 #Per-port Showdown logs (scripts/start_server.ps1 and .sh): the env var they set, and the marker of
 #the line they add to config/config.js
 LOGS_DIR_VAR = "POKEBOT_SHOWDOWN_LOGSDIR"
+DEFAULT_SERVER_PORT = 8000  #the session server, which keeps the shared logs/ folder
+ISOLATED_PORTS = (8003, 8004)  #two servers started side by side, as for training or overnight.py
 LOGS_DIR_MARKER = "//PokeBot: per-port logs (scripts/start_server)"
 #Showdown's own config loader and Monitor.logPath, run in node: where this process would write its logs
 SHOWDOWN_PATHS_JS = (
@@ -190,32 +192,69 @@ def showdown_paths(logs_dir: Path | None) -> dict:
     return {k: v if v is None or k == "logsdir" else (SHOWDOWN_DIR / v).resolve() for k, v in paths.items()}
 
 
-def check_showdown_logs(ctx: Context) -> str:
-    """Servers on different ports keep separate logs (lastbattle.txt, battle logs, REPL); port 8000 keeps logs/."""
+def start_script_logs_dir(port: int) -> Path:
+    """
+    The logs folder scripts/start_server gives a server on *port*, without starting one.
+
+    Parameters
+    ----------
+    port : int
+        The port the server would listen on.
+
+    Returns
+    -------
+    Path
+        The folder the start script prints with -PrintLogsDir (start_server.ps1 on Windows)
+        or --print-logs-dir (start_server.sh elsewhere), resolved.
+    """
+    if os.name == "nt":
+        script = SCRIPTS_DIR / "start_server.ps1"
+        command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                   "-File", str(script), str(port), "-PrintLogsDir"]
+    else:
+        script = SCRIPTS_DIR / "start_server.sh"
+        command = ["bash", str(script), str(port), "--print-logs-dir"]
+    result = subprocess.run(command, cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=60)
+    if result.returncode != 0:
+        raise RuntimeError(f"{script.name} {port} exited {result.returncode}: "
+                           f"{(result.stderr or result.stdout).strip()[-500:]}")
+    return Path(result.stdout.strip().splitlines()[-1]).resolve()
+
+
+def check_server_ports_isolated(ctx: Context) -> str:
+    """Servers the start script puts on two ports write their logs, battle logs and REPL sockets to separate folders."""
     config = SHOWDOWN_DIR / "config" / "config.js"
     assert config.exists(), f"{config} is missing; run .\\scripts\\start_server.ps1 -SetupOnly"
     count = config.read_text(encoding="utf-8").count(LOGS_DIR_MARKER)
     assert count == 1, (f"config.js has the per-port logs line {count} times, expected once; "
                         f"run .\\scripts\\start_server.ps1 -SetupOnly")
 
-    default = showdown_paths(None)
+    #Where the start script puts each port's logs: logs/ for 8000, logs/port-<port>/ for the rest
     shared = (SHOWDOWN_DIR / "logs").resolve()
-    assert default["logsdir"] is None and default["lastbattle"] == shared / "lastbattle.txt" \
-        and default["repl"].is_relative_to(shared), \
-        f"without {LOGS_DIR_VAR}, logs must stay in {shared}: {default}"
+    ports = (DEFAULT_SERVER_PORT, *ISOLATED_PORTS)
+    dirs = {port: start_script_logs_dir(port) for port in ports}
+    expected = {port: shared if port == DEFAULT_SERVER_PORT else shared / f"port-{port}" for port in ports}
+    assert dirs == expected, f"start script logs folders {dirs}, expected {expected}"
 
-    #Two servers started on ports 8003 and 8004 (the folders needn't exist: nothing is written)
-    ports = {port: ctx.tmp / "showdown" / f"port-{port}" for port in (8003, 8004)}
-    paths = {port: showdown_paths(d) for port, d in ports.items()}
-    for port, d in ports.items():
-        got = paths[port]
+    #Where Showdown itself writes, given what the start script sets (no env var on 8000)
+    paths = {port: showdown_paths(None if port == DEFAULT_SERVER_PORT else d) for port, d in dirs.items()}
+    assert paths[DEFAULT_SERVER_PORT]["logsdir"] is None, \
+        f"without {LOGS_DIR_VAR}, Config.logsdir must stay unset: {paths[DEFAULT_SERVER_PORT]}"
+    for port, d in dirs.items():
         for key in ("lastbattle", "battles", "repl"):
-            assert got[key].is_relative_to(d.resolve()), f"port {port}: {key} at {got[key]}, not in {d}"
+            assert paths[port][key].is_relative_to(d), f"port {port}: {key} at {paths[port][key]}, not in {d}"
     for key in ("lastbattle", "battles", "repl"):
-        values = {paths[p][key] for p in ports} | {default[key]}
-        assert len(values) == 3, f"{key} is shared between servers: {values}"
-    return (f"lastbattle.txt, battle logs and REPL sockets separate per port "
-            f"(8000: logs/, others: logs/port-<port>/ via {LOGS_DIR_VAR})")
+        values = {paths[port][key] for port in ports}
+        assert len(values) == len(ports), f"{key} is shared between servers: {values}"
+    #A battle-log folder inside another port's would let one server's writes land in the other's
+    battles = [paths[port]["battles"] for port in ports]
+    nested = [(a, b) for a in battles for b in battles if a != b and a.is_relative_to(b)]
+    assert not nested, f"battle-log folders nest: {nested}"
+
+    lines = [f"port {port}: {d.relative_to(SHOWDOWN_DIR).as_posix()}/ (lastbattle.txt, battle logs, repl/)"
+             for port, d in dirs.items()]
+    return "\n".join([f"{len(ports)} ports, separate logs folders via {LOGS_DIR_VAR}", *lines,
+                      "shared by design: config/ (one config.js), logs/errors.txt (append only)"])
 
 
 def check_pokechamp_loader(ctx: Context) -> str:
@@ -267,9 +306,9 @@ CHECKS = [
           function=check_gitignore),
     Check("teams", "offline", "every team in teams/splits.json passes the pinned validator, 6 Pokemon x 4 moves",
           function=check_teams),
-    Check("showdown_logs", "offline",
-          "Showdown servers on different ports keep separate logs and REPL sockets; port 8000 keeps logs/",
-          function=check_showdown_logs),
+    Check("server_ports_isolated", "offline",
+          "start_server on ports 8000, 8003, 8004: separate lastbattle.txt, battle logs and REPL sockets per port",
+          function=check_server_ports_isolated),
     Check("ppo_offline", "offline",
           "scripts/test_ppo.py --offline: masked math, GAE, rqid dedupe, critic warm-up, resume, shaped reward, "
           "golden update",
@@ -404,9 +443,10 @@ def parse_args() -> argparse.Namespace:
 #Entry Point
 def main():
     args = parse_args()
+    width = max(len(c.name) for c in CHECKS)  #name column of the tables
     if args.list:
         for c in CHECKS:
-            print(f"{c.name:16s} {c.group:8s} {c.about}")
+            print(f"{c.name:{width}s} {c.group:8s} {c.about}")
         return
 
     selected = [c for c in CHECKS
@@ -434,10 +474,10 @@ def main():
             outcomes[check.name] = run_check(check, ctx)
 
     #Table, then the output of every failure
-    print(f"\n{'Check':16s} {'Group':8s} {'Result':6s} {'Time':>8s}  Note")
+    print(f"\n{'Check':{width}s} {'Group':8s} {'Result':6s} {'Time':>8s}  Note")
     for check in selected:
         o = outcomes[check.name]
-        print(f"{check.name:16s} {check.group:8s} {o.status:6s} {o.seconds:7.1f}s  {o.note}")
+        print(f"{check.name:{width}s} {check.group:8s} {o.status:6s} {o.seconds:7.1f}s  {o.note}")
     failed = [c.name for c in selected if outcomes[c.name].status == "FAIL"]
     for name in failed:
         print(f"\n--- {name}: last {TAIL_LINES} lines of output ---")
