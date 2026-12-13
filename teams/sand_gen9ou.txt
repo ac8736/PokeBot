@@ -1,0 +1,62 @@
+Hippowdon @ Leftovers
+Ability: Sand Stream
+Tera Type: Dragon
+Impish Nature
+EVs: 252 HP / 252 Def / 4 SpD
+- Earthquake
+- Slack Off
+- Stealth Rock
+- Whirlwind
+
+Excadrill @ Leftovers
+Ability: Sand Rush
+Tera Type: Ground
+Adamant Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Swords Dance
+- High Horsepower
+- Iron Head
+- Rapid Spin
+
+Garchomp @ Rocky Helmet
+Ability: Rough Skin
+Tera Type: Steel
+Jolly Nature
+EVs: 252 HP / 4 Def / 252 Spe
+- Earthquake
+- Dragon Tail
+- Spikes
+- Stealth Rock
+
+Primarina @ Leftovers
+Ability: Liquid Voice
+Tera Type: Poison
+Calm Nature
+EVs: 252 HP / 4 Def / 252 SpD
+IVs: 0 Atk
+- Hyper Voice
+- Moonblast
+- Calm Mind
+- Draining Kiss
+
+Gholdengo @ Air Balloon
+Ability: Good as Gold
+Tera Type: Fairy
+Modest Nature
+EVs: 252 HP / 252 SpA / 4 Spe
+IVs: 0 Atk
+- Nasty Plot
+- Make It Rain
+- Shadow Ball
+- Recover
+
+Rotom-Heat @ Leftovers
+Ability: Levitate
+Tera Type: Fairy
+Bold Nature
+EVs: 252 HP / 252 Def / 4 SpD
+IVs: 0 Atk
+- Volt Switch
+- Overheat
+- Will-O-Wisp
+- Pain Split

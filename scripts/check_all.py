@@ -56,6 +56,7 @@ TAIL_LINES = 40  #lines of output shown for a failed check (and kept in last.jso
 BC_ENCODER_VERSION = 3
 BC_PARAMS = 2_831_508
 BC_MIN_WINS = 12  #of 16 greedy battles against the heuristic bot (BC wins ~95%)
+HELDOUT_MIN_WINS = 12  #of 16 greedy battles against the random bot on the held-out teams
 
 #Paths .gitignore must leave visible (outputs for the report), and paths it must keep hiding
 NOT_IGNORED = [
@@ -131,11 +132,40 @@ def check_gitignore(ctx: Context) -> str:
     return f"{len(NOT_IGNORED)} output paths visible, {len(STILL_IGNORED)} private paths ignored"
 
 
+def check_teams(ctx: Context) -> str:
+    """Every team in teams/splits.json passes the pinned validator and parses to 6 Pokémon with 4 moves."""
+    from poke_env.teambuilder import Teambuilder
+
+    from pokebot.teams import load_team, team_set, validate_team
+
+    paths = team_set("all")
+    assert len(paths) == len(set(paths)), "a team is listed twice in teams/splits.json"
+    problems, lines = [], []
+    for path in paths:
+        errors = validate_team(path)
+        mons = Teambuilder.parse_showdown_team(load_team(path))
+        moves = [len(m.moves) for m in mons]
+        lines.append(f"{path.name}: {'valid' if not errors else 'INVALID'}, {len(mons)} Pokemon, moves {moves}")
+        if errors:
+            problems.append(f"{path.name}: {'; '.join(errors)}")
+        if len(mons) != 6 or any(n != 4 for n in moves):
+            problems.append(f"{path.name}: parsed to {len(mons)} Pokemon with moves {moves}")
+    assert not problems, "\n".join(problems)
+    return "\n".join([f"{len(paths)} teams valid for gen9ou, 6 Pokemon with 4 moves each", *lines])
+
+
 def verify_bc_strength(output: str, ctx: Context) -> tuple[bool, str]:
     """Pass if the BC model won at least BC_MIN_WINS of its 16 greedy battles."""
     result = json.loads((ctx.tmp / "bc_strength.json").read_text())["results"]["heuristic/greedy"]
     note = f"{result['wins']}/{result['battles']} wins"
     return result["battles"] == 16 and result["wins"] >= BC_MIN_WINS, note
+
+
+def verify_heldout_smoke(output: str, ctx: Context) -> tuple[bool, str]:
+    """Pass if all 16 held-out battles were played and the BC model won at least HELDOUT_MIN_WINS."""
+    result = json.loads((ctx.tmp / "heldout_smoke.json").read_text())["results"]["random/greedy"]
+    note = f"{result['wins']}/{result['battles']} wins on held-out teams"
+    return result["battles"] == 16 and result["wins"] >= HELDOUT_MIN_WINS, note
 
 
 #Checks
@@ -147,6 +177,8 @@ CHECKS = [
           function=check_bc_loads),
     Check("gitignore", "offline", "results/ and models/ppo/ are not git-ignored; data/, checkpoints/ still are",
           function=check_gitignore),
+    Check("teams", "offline", "every team in teams/splits.json passes the pinned validator, 6 Pokemon x 4 moves",
+          function=check_teams),
     Check("smoke", "server", "scripts/smoke_test.py: one random battle finishes",
           command=["scripts/smoke_test.py"], expect="Winner:", timeout_s=300),
     Check("actions", "server", "scripts/test_actions.py: every chosen action maps to a legal order",
@@ -160,6 +192,12 @@ CHECKS = [
                                "--modes", "greedy", "--n-per-pair", "1",
                                "--json", str(ctx.tmp / "bc_strength.json")],
           verify=verify_bc_strength, timeout_s=600),
+    Check("heldout_smoke", "server",
+          f"bc_play.py --team-set heldout: all 16 greedy battles vs random start, bc-best wins >= {HELDOUT_MIN_WINS}",
+          command=lambda ctx: ["scripts/bc_play.py", "models/bc/bc-best/best.pt", "--team-set", "heldout",
+                               "--opponents", "random", "--modes", "greedy", "--n-per-pair", "1",
+                               "--json", str(ctx.tmp / "heldout_smoke.json")],
+          verify=verify_heldout_smoke, timeout_s=600),
     Check("replay", "data", "scripts/bc/check_replay.py --n 200: dataset logs replay through poke-env",
           command=["scripts/bc/check_replay.py", "--n", "200"]),
     Check("labels", "data", "scripts/bc/spot_check.py --verify --n 200: extracted labels match the logs",
@@ -262,7 +300,7 @@ def main():
     args = parse_args()
     if args.list:
         for c in CHECKS:
-            print(f"{c.name:12s} {c.group:8s} {c.about}")
+            print(f"{c.name:14s} {c.group:8s} {c.about}")
         return
 
     selected = [c for c in CHECKS
@@ -290,10 +328,10 @@ def main():
             outcomes[check.name] = run_check(check, ctx)
 
     #Table, then the output of every failure
-    print(f"\n{'Check':12s} {'Group':8s} {'Result':6s} {'Time':>8s}  Note")
+    print(f"\n{'Check':14s} {'Group':8s} {'Result':6s} {'Time':>8s}  Note")
     for check in selected:
         o = outcomes[check.name]
-        print(f"{check.name:12s} {check.group:8s} {o.status:6s} {o.seconds:7.1f}s  {o.note}")
+        print(f"{check.name:14s} {check.group:8s} {o.status:6s} {o.seconds:7.1f}s  {o.note}")
     failed = [c.name for c in selected if outcomes[c.name].status == "FAIL"]
     for name in failed:
         print(f"\n--- {name}: last {TAIL_LINES} lines of output ---")

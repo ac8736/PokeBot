@@ -1,0 +1,62 @@
+Quaquaval @ Heavy-Duty Boots
+Ability: Moxie
+Tera Type: Fairy
+Jolly Nature
+EVs: 252 HP / 4 Atk / 252 Spe
+- Bulk Up
+- Aqua Step
+- Close Combat
+- Roost
+
+Hydrapple @ Leftovers
+Ability: Regenerator
+Tera Type: Steel
+Modest Nature
+EVs: 252 HP / 252 SpA / 4 SpD
+IVs: 0 Atk
+- Nasty Plot
+- Fickle Beam
+- Earth Power
+- Giga Drain
+
+Zamazenta @ Leftovers
+Ability: Dauntless Shield
+Tera Type: Fire
+Impish Nature
+EVs: 252 HP / 88 Def / 168 Spe
+- Iron Defense
+- Body Press
+- Crunch
+- Rest
+
+Slowking-Galar @ Heavy-Duty Boots
+Ability: Regenerator
+Tera Type: Water
+Sassy Nature
+EVs: 252 HP / 4 Def / 252 SpD
+IVs: 0 Atk / 0 Spe
+- Nasty Plot
+- Sludge Bomb
+- Fire Blast
+- Slack Off
+
+Heatran @ Air Balloon
+Ability: Flash Fire
+Tera Type: Fairy
+Calm Nature
+EVs: 252 HP / 4 SpA / 252 SpD
+IVs: 0 Atk
+- Stealth Rock
+- Magma Storm
+- Earth Power
+- Taunt
+
+Corviknight @ Leftovers
+Ability: Pressure
+Tera Type: Fire
+Impish Nature
+EVs: 252 HP / 252 Def / 4 SpD
+- Bulk Up
+- Body Press
+- Brave Bird
+- Roost

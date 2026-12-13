@@ -18,7 +18,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 from pokebot.accounts import unique_account
 from pokebot.model import load_checkpoint
 from pokebot.player import PokeBotPlayer
-from pokebot.teams import TEAMS_DIR, load_team
+from pokebot.teams import ORIGINAL_TEAMS, TEAM_SETS, load_team, team_set
 from run_demo import OPPONENTS, TeamRejectedWatcher, play
 
 FORMAT = "gen9ou"
@@ -30,7 +30,11 @@ def parse_args() -> argparse.Namespace:
                         help=f"bots to play: {', '.join(OPPONENTS)}, or a checkpoint (.pt) to play head to "
                              "head, in the same mode as ours (default: the three bots)")
     parser.add_argument("--teams", type=Path, nargs="+",
-                        help=f"team files (default: every *_{FORMAT}.txt in teams/)")
+                        help="team files (default: the original four, balance, bulky_offense, sample and "
+                             "weather_screens; not with --team-set)")
+    parser.add_argument("--team-set", choices=TEAM_SETS,
+                        help="play the teams teams/splits.json lists for this set instead of --teams "
+                             "(default: none, i.e. --teams)")
     parser.add_argument("--n-per-pair", type=int, default=7,
                         help="battles per (bot team, opponent team) pair, per opponent and mode (default: 7, "
                              "so 112 per opponent and mode with 4 teams)")
@@ -43,8 +47,15 @@ def parse_args() -> argparse.Namespace:
                         help="where replays go (default: replays/ next to the checkpoint)")
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     args = parser.parse_args()
-    if args.teams is None:
-        args.teams = sorted(TEAMS_DIR.glob(f"*_{FORMAT}.txt"))
+    if args.teams is not None and args.team_set is not None:
+        parser.error("give either --teams or --team-set, not both")
+    if args.team_set is not None:
+        try:
+            args.teams = team_set(args.team_set)
+        except (ValueError, FileNotFoundError) as e:
+            parser.error(f"--team-set: {e}")
+    elif args.teams is None:
+        args.teams = list(ORIGINAL_TEAMS)
     if args.replay_dir is None:
         args.replay_dir = args.checkpoint.parent / "replays"
     for name in args.opponents:
@@ -146,7 +157,8 @@ async def main():
 
     if args.json:
         args.json.write_text(json.dumps({"checkpoint": str(args.checkpoint), "epoch": state.get("epoch"),
-                                         "teams": list(teams), "results": results}, indent=1))
+                                         "team_set": args.team_set, "teams": list(teams), "results": results},
+                                        indent=1))
         print(f"\nWrote {args.json}")
 
 

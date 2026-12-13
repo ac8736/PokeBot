@@ -1,0 +1,18 @@
+{
+ "train": [
+  "balance_gen9ou.txt",
+  "bulky_offense_gen9ou.txt",
+  "sample_gen9ou.txt",
+  "weather_screens_gen9ou.txt",
+  "hyper_offense_gen9ou.txt",
+  "stall_gen9ou.txt",
+  "sand_gen9ou.txt",
+  "volt_turn_gen9ou.txt"
+ ],
+ "heldout": [
+  "sun_gen9ou.txt",
+  "hazard_stack_gen9ou.txt",
+  "bulky_setup_gen9ou.txt",
+  "sticky_webs_gen9ou.txt"
+ ]
+}

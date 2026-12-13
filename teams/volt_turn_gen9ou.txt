@@ -1,0 +1,61 @@
+Landorus-Therian @ Rocky Helmet
+Ability: Intimidate
+Tera Type: Water
+Impish Nature
+EVs: 252 HP / 236 Def / 20 Spe
+- Earthquake
+- U-turn
+- Stealth Rock
+- Stone Edge
+
+Scizor @ Choice Band
+Ability: Technician
+Tera Type: Steel
+Adamant Nature
+EVs: 248 HP / 252 Atk / 8 SpD
+- Bullet Punch
+- U-turn
+- Knock Off
+- Close Combat
+
+Rotom-Wash @ Leftovers
+Ability: Levitate
+Tera Type: Steel
+Bold Nature
+EVs: 252 HP / 252 Def / 4 SpD
+IVs: 0 Atk
+- Volt Switch
+- Hydro Pump
+- Will-O-Wisp
+- Pain Split
+
+Zapdos @ Heavy-Duty Boots
+Ability: Static
+Tera Type: Water
+Timid Nature
+EVs: 248 HP / 8 SpA / 252 Spe
+IVs: 0 Atk
+- Volt Switch
+- Hurricane
+- Heat Wave
+- Roost
+
+Tornadus-Therian @ Heavy-Duty Boots
+Ability: Regenerator
+Tera Type: Steel
+Timid Nature
+EVs: 252 HP / 4 SpA / 252 Spe
+- Bleakwind Storm
+- U-turn
+- Knock Off
+- Taunt
+
+Iron Treads @ Booster Energy
+Ability: Quark Drive
+Tera Type: Ground
+Jolly Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Earthquake
+- Knock Off
+- Rapid Spin
+- Volt Switch

@@ -141,3 +141,49 @@ Everything here can be rerun safely. Start from the step that was cut off: the s
 **Push nothing.** `git status` will show `results/` as untracked (`results\checks\last.json`, written by the checks); leave it uncommitted. Stop the server with Ctrl+C in Window 2 when you're done.
 
 Send Kazi your specs line from 1.1 and either "all checks passed" or, if anything failed: the command, the last ~60 lines of its output, and `results\checks\last.json`.
+
+---
+
+## 2. Held-out teams: re-run the checks (2026-12-12)
+
+**Pull:** branch `ppo`, the commit titled "Add held-out Gen 9 OU teams and train/held-out split" or later.
+**Runtime:** about 2-3 minutes.
+**Pushes:** nothing.
+
+This adds 8 teams (`teams/*_gen9ou.txt`), the split `teams/splits.json` (8 train teams, 4 held-out), `--team-set {train,heldout,all}` in `scripts/bc_play.py`, and two checks: `teams` (every team passes the pinned server's validator, run through Node) and `heldout_smoke` (BC plays the held-out teams against the random bot). Nothing runs in parallel, so the core count doesn't matter here; for the record, print it as in 1.1:
+
+```powershell
+$c = [Environment]::ProcessorCount; $gpu = (Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }) -join ", "; $n = if ($c -ge 6) { 3 } else { 2 }; "Cores (logical): $c   GPU: $gpu   -> use $n windows/servers for parallel jobs (this entry: 1 server)"
+```
+
+### 2.1 Update (Window 1)
+
+```powershell
+git pull
+git log --oneline -1
+```
+
+### 2.2 Start the server (Window 2)
+
+One server, port 8000, as in 1.6: `.\scripts\start_server.ps1`, and wait for `Worker 1 now listening on 0.0.0.0:8000`.
+
+### 2.3 Run the checks (Window 1)
+
+```powershell
+.venv\Scripts\python.exe scripts/check_all.py
+if ($LASTEXITCODE -eq 0) { "ALL CHECKS PASSED" } else { "CHECKS FAILED: send Kazi the output" }
+```
+
+**Success:** `teams` is `PASS` with the note `12 teams valid for gen9ou, 6 Pokemon with 4 moves each`, `heldout_smoke` is `PASS` with about `16/16 wins on held-out teams` (it needs at least 12), and the last line reads `9 passed, 0 failed, 2 skipped`.
+
+If `teams` fails with `node is not on PATH`, install Node.js (1.2) and open a new window. If it says a team is `INVALID`, your `pokemon-showdown` folder isn't on the pinned commit: rerun `.\scripts\start_server.ps1` once, which moves it there.
+
+### 2.4 If interrupted
+
+Just rerun 2.3; nothing is written except `results\checks\last.json`.
+
+### 2.5 Afterwards
+
+**Push nothing** (leave `results\checks\last.json` uncommitted). Stop the server with Ctrl+C in Window 2.
+
+If anything failed, send Kazi: the command, the last ~60 lines of its output, and `results\checks\last.json`.

@@ -1,0 +1,63 @@
+Torkoal @ Heat Rock
+Ability: Drought
+Tera Type: Grass
+Bold Nature
+EVs: 248 HP / 252 Def / 8 SpD
+IVs: 0 Atk
+- Lava Plume
+- Rapid Spin
+- Stealth Rock
+- Will-O-Wisp
+
+Venusaur @ Life Orb
+Ability: Chlorophyll
+Tera Type: Fire
+Modest Nature
+EVs: 4 HP / 252 SpA / 252 Spe
+IVs: 0 Atk
+- Growth
+- Giga Drain
+- Weather Ball
+- Sludge Bomb
+
+Lilligant-Hisui @ Heavy-Duty Boots
+Ability: Chlorophyll
+Tera Type: Fighting
+Adamant Nature
+EVs: 4 HP / 252 Atk / 252 Spe
+- Victory Dance
+- Close Combat
+- Leaf Blade
+- Ice Spinner
+
+Heatran @ Leftovers
+Ability: Flash Fire
+Tera Type: Grass
+Calm Nature
+EVs: 252 HP / 4 SpA / 252 SpD
+IVs: 0 Atk
+- Magma Storm
+- Earth Power
+- Taunt
+- Protect
+
+Great Tusk @ Leftovers
+Ability: Protosynthesis
+Tera Type: Water
+Impish Nature
+EVs: 252 HP / 4 Atk / 252 Def
+- Headlong Rush
+- Knock Off
+- Rapid Spin
+- Bulk Up
+
+Moltres @ Heavy-Duty Boots
+Ability: Flame Body
+Tera Type: Fairy
+Bold Nature
+EVs: 248 HP / 244 Def / 16 Spe
+IVs: 0 Atk
+- Flamethrower
+- Hurricane
+- Roost
+- U-turn
