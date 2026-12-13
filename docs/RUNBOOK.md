@@ -550,3 +550,71 @@ Rerun the check; it writes nothing.
 ### 7.5 Afterwards
 
 **Commit nothing.**
+
+## 8. Evaluation matrix, Elo, cost and RESULTS.md (2026-12-13)
+
+**Commit:** branch `ppo`, "Add eval_matrix: evaluation matrix, Elo, cost, RESULTS.md" or later.
+**Servers:** **8003** and **8004** for the evaluation (tonight `overnight.py` starts them itself). PokéChamp keeps running on **8002** (entry 6), untouched. 8000 is not needed.
+**Runtime:** about 1-2 hours for the full matrix (about 52,800 battles: 9 runs + BC x 3 bots x 2 team sets x 2 modes at 400-448 battles each, plus 1,872 Elo battles). This is estimated from the session's quick run, which played about 11 battles/s on one server. Then a few seconds for the report.
+**Commit afterwards:** `results/<date>/` and `results/RESULTS.md` (8.6).
+
+`scripts/eval_matrix.py` plays every agent (BC and every finished run in `checkpoints/ppo`) against random, maxpower and heuristic on the held-out and the train teams, greedy and sampled. Then it plays the Elo round robin (bot vs bot, and BC vs seed 0 of each recipe) and, last and alone, the CPU cost cell. It writes one JSON per cell to `results/<date>/` and rebuilds `results/RESULTS.md`. A cell that fails or runs over 60 minutes writes nothing and is retried on the next run. Tonight's CPU cost overlaps with PokéChamp, so RESULTS.md marks it **provisional** until 8.4.
+
+### 8.1 Tonight: what overnight.py runs
+
+`overnight.py` (not written yet) runs this after starting 8003 and 8004 one at a time. To run it by hand instead: start `.\scripts\start_server.ps1 8003` in standalone window S1, wait for `Worker 1 now listening on 0.0.0.0:8003`, then `.\scripts\start_server.ps1 8004` in window S2 and wait the same way. Then in standalone window E1:
+
+```powershell
+cd C:\Users\mmans\Desktop\PokeBot
+$d = Get-Date -Format yyyy-MM-dd
+.venv\Scripts\python.exe scripts/eval_matrix.py --checkpoints-dir checkpoints/ppo --out results/$d --parallel 2 --base-port 8003
+```
+
+**Success:**
+- It prints `Agents: bc, bcppo-shaped-s0, ...` (10 agents) and `129 matrix/Elo cells and 1 cost cells to play (52,816 battles)`.
+- Then `[8003] DONE ...` and `[8004] DONE ...` lines, then `[8003] DONE cost/cpu: ...`.
+- It ends with `Wrote results\RESULTS.md, ...` and exit code 0 (`echo $LASTEXITCODE` prints `0`). `results\RESULTS.md` has no `missing` in any table.
+
+A `FAILED <cell>: ...` line is not fatal: the run carries on, ends with `Some cells failed or are missing; run the same command again to retry them.` and exit code 1. Rerun the same command (8.3).
+
+### 8.2 PokéChamp results that arrive later
+
+After PokéChamp's runs (entry 6) add lines to `results\pokechamp\*.jsonl`, merge them in without playing anything:
+
+```powershell
+.venv\Scripts\python.exe scripts/eval_matrix.py --out results/<date> --report-only
+```
+
+Use the folder from 8.1 for `<date>`. **Success:** `Report only: played 0 battles` and `Wrote results\RESULTS.md, ...`. The PokéChamp column shows `n=` for every agent that played it, and Elo has a `pokechamp` row.
+
+### 8.3 If interrupted
+
+Rerun the 8.1 command with the same `--out` folder (type the date instead of `$d` if it's past midnight). Finished cells are skipped; only missing or failed ones are played. If a server window died, restart it first (one at a time).
+
+### 8.4 Monday, after PokéChamp stops at 10:00: clean cost numbers
+
+With nothing else running on the laptop, start only 8003 (window S1, as in 8.1), then:
+
+```powershell
+Remove-Item results\<date>\cost\cpu.json, results\<date>\cost\cuda.json -ErrorAction SilentlyContinue
+.venv\Scripts\python.exe scripts/eval_matrix.py --out results/<date> --cost-only --cost-devices cpu cuda --base-port 8003
+```
+
+**Success:** two `DONE cost/...` lines (64 battles each, about a minute), and RESULTS.md section 4 shows CPU and CUDA ms per decision with no **Provisional** note. If the note is still there, port 8002 was still up: close PokéChamp's server and run both lines again. Close window S1 afterwards.
+
+### 8.5 If something looks stuck
+
+Each worker's full output, including poke-env's warnings, is in `results\<date>\logs\worker-<port>.log`. A worker that finishes no cell for 65 minutes is killed; its cells are retried on the next run.
+
+### 8.6 Afterwards
+
+After 8.1 (and again after 8.2 or 8.4):
+
+```powershell
+git add results/<date> results/RESULTS.md
+git commit -m "Evaluation matrix <date>: results, Elo, cost, RESULTS.md"
+git pull --rebase
+git push
+```
+
+Don't add `checkpoints\` or `results\checks\last.json`.

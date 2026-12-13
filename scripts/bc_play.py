@@ -15,11 +15,10 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
 
-from pokebot.accounts import unique_account
+from pokebot.eval import matchup
+from pokebot.eval.matchup import OPPONENTS, TeamRejected
 from pokebot.model import load_checkpoint
-from pokebot.player import PokeBotPlayer
 from pokebot.teams import ORIGINAL_TEAMS, TEAM_SETS, load_team, team_set
-from run_demo import OPPONENTS, TeamRejectedWatcher, play
 
 FORMAT = "gen9ou"
 
@@ -87,51 +86,15 @@ def opponent_label(name: str) -> str:
 
 
 async def play_matchup(net, device, opponent_name: str, greedy: bool, teams: dict[str, str], args) -> dict:
-    """Every (bot team, opponent team) pair against one bot in one mode."""
-    first = next(iter(teams.values()))
-    common = dict(battle_format=FORMAT, server_configuration=LocalhostServerConfiguration,
-                  max_concurrent_battles=args.concurrency, team=first)
-
-    replays = False
-    if args.save_replays:
-        args.replay_dir.mkdir(parents=True, exist_ok=True)
-        replays = str(args.replay_dir)
-    bot = PokeBotPlayer(unique_account("PokeBot"), net=net, device=device, greedy=greedy,
-                        save_replays=replays, **common)
-    if opponent_name in OPPONENTS:
-        opponent = OPPONENTS[opponent_name](unique_account(opponent_name.capitalize()), **common)
-    else:
-        opp_net, _ = load_checkpoint(Path(opponent_name), device)
-        opponent = PokeBotPlayer(unique_account("Rival"), net=opp_net, device=device, greedy=greedy, **common)
-    watcher = TeamRejectedWatcher()
-    bot.logger.addHandler(watcher)
-    opponent.logger.addHandler(watcher)
-
-    pairs = {}
-    for (bot_team, bot_text), (opp_team, opp_text) in itertools.product(teams.items(), repeat=2):
-        bot.update_team(bot_text)
-        opponent.update_team(opp_text)
-        won_before, done_before = bot.n_won_battles, bot.n_finished_battles
-        await play(bot, opponent, args.n_per_pair, watcher)
-        pairs[f"{bot_team} vs {opp_team}"] = {
-            "wins": bot.n_won_battles - won_before,
-            "battles": bot.n_finished_battles - done_before,
-        }
-
-    battles = list(bot.battles.values())
-    wins, n = bot.n_won_battles, bot.n_finished_battles
-    lo, hi = wilson(wins, n)
-    by_bot_team = {}
-    for name in teams:
-        w = sum(p["wins"] for k, p in pairs.items() if k.startswith(f"{name} vs "))
-        b = sum(p["battles"] for k, p in pairs.items() if k.startswith(f"{name} vs "))
-        by_bot_team[name] = w / b if b else float("nan")
-    return {
-        "wins": wins, "battles": n, "ties": bot.n_tied_battles, "win_rate": wins / n if n else float("nan"),
-        "ci95": [lo, hi], "avg_turns": sum(b.turn for b in battles) / len(battles),
-        "ms_per_decision": sum(bot.decision_times_ms) / len(bot.decision_times_ms),
-        "by_bot_team": by_bot_team, "pairs": pairs,
-    }
+    """Every (bot team, opponent team) pair against one bot in one mode (pokebot.eval.matchup.play_matchup)."""
+    try:
+        return await matchup.play_matchup(net, opponent_name, greedy, teams, args.n_per_pair, device=device,
+                                          concurrency=args.concurrency, server=LocalhostServerConfiguration,
+                                          replay_dir=args.replay_dir if args.save_replays else None)
+    except TeamRejected as e:
+        print("\nError: the server rejected the team.", file=sys.stderr)
+        print(e, file=sys.stderr)
+        sys.exit(1)
 
 
 async def main():

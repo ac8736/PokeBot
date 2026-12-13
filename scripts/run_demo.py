@@ -14,17 +14,11 @@ Start the server first, then in another terminal:
 
 import argparse
 import asyncio
-import logging
 import sys
 from pathlib import Path
 
 import torch
-from poke_env import (
-    LocalhostServerConfiguration,
-    MaxBasePowerPlayer,
-    RandomPlayer,
-    SimpleHeuristicsPlayer,
-)
+from poke_env import LocalhostServerConfiguration
 
 #Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -33,16 +27,10 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from pokebot.accounts import unique_account  # noqa: E402
+from pokebot.eval.matchup import OPPONENTS, TeamRejected, TeamRejectedWatcher, play_battles  # noqa: E402
 from pokebot.model import load_checkpoint  # noqa: E402
 from pokebot.player import PokeBotPlayer  # noqa: E402
 from pokebot.teams import DEFAULT_TEAMS, load_team  # noqa: E402
-
-#Constants
-OPPONENTS = {
-    "random": RandomPlayer,
-    "maxpower": MaxBasePowerPlayer,
-    "heuristic": SimpleHeuristicsPlayer,
-}
 
 #Arguments
 def parse_args() -> argparse.Namespace:
@@ -79,46 +67,15 @@ def parse_args() -> argparse.Namespace:
     return args
 
 
-#Teams
-class TeamRejectedWatcher(logging.Handler):
-    """
-    Notices when the server rejects a team.
-
-    The server reports it as a popup, which poke-env only logs, and the
-    challenge then waits forever. Catching that log line lets the demo stop and
-    show the server's reasons instead of hanging.
-    """
-
-    def __init__(self):
-        super().__init__()
-        self.rejected = asyncio.Event()
-        self.reasons = ""
-        #poke-env talks to the server on its own event loop in a background
-        #thread, so emit() runs on that thread. asyncio.Event isn't thread-safe,
-        #so set() gets handed back to our loop
-        self.loop = asyncio.get_running_loop()
-
-    def emit(self, record):
-        message = record.getMessage()
-        if "Your team was rejected" in message:
-            #Showdown separates popup lines with "||"
-            self.reasons = message.split("|popup|", 1)[-1].replace("||", "\n")
-            self.loop.call_soon_threadsafe(self.rejected.set)
-
-
 #Battles
 async def play(bot, opponent, n_battles: int, watcher: TeamRejectedWatcher):
     """Play *n_battles*, exiting with an error if the server rejects the team."""
-    battles = asyncio.create_task(bot.battle_against(opponent, n_battles=n_battles))
-    rejected = asyncio.create_task(watcher.rejected.wait())
-    await asyncio.wait({battles, rejected}, return_when=asyncio.FIRST_COMPLETED)
-
-    if watcher.rejected.is_set():
-        battles.cancel()
+    try:
+        await play_battles(bot, opponent, n_battles, watcher)
+    except TeamRejected as e:
         print("\nError: the server rejected the team.", file=sys.stderr)
-        print(watcher.reasons, file=sys.stderr)
+        print(e, file=sys.stderr)
         sys.exit(1)
-    rejected.cancel()
 
 
 #Entry Point

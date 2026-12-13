@@ -5,8 +5,9 @@ PASS / FAIL / SKIP table.
 Checks come in three groups:
 
     offline   needs neither the server nor the data (environment, BC checkpoint, .gitignore, teams,
-              Showdown logs separate per port, PPO math, PokéChamp results loader)
-    server    needs a Showdown server on localhost:8000 (smoke, actions, parity, BC strength, PPO runs)
+              Showdown logs separate per port, PPO math, PokéChamp results loader, eval report rebuild)
+    server    needs a Showdown server on localhost:8000 (smoke, actions, parity, BC strength, PPO runs,
+              quick evaluation matrix)
     data      needs the PokéChamp battles in data/raw/gen9ou (skipped when they aren't there)
 
 The results also go to results/checks/last.json, with the last lines of every
@@ -47,6 +48,8 @@ RESULTS_FILE = PROJECT_ROOT / "results" / "checks" / "last.json"
 BC_CHECKPOINT = PROJECT_ROOT / "models" / "bc" / "bc-best" / "best.pt"
 SHOWDOWN_DIR = PROJECT_ROOT / "pokemon-showdown"
 POKECHAMP_FIXTURE_DIR = PROJECT_ROOT / "tests" / "fixtures" / "pokechamp"
+EVAL_FIXTURE_DIR = PROJECT_ROOT / "tests" / "fixtures" / "eval_matrix" / "quick"  #an eval_quick output
+PPO_CONFIG = PROJECT_ROOT / "models" / "ppo" / "bcppo-sparse-s0" / "config.json"  #real training hardware
 
 #Lets this script import the pokebot package from the repo root
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -60,6 +63,14 @@ BC_ENCODER_VERSION = 3
 BC_PARAMS = 2_831_508
 BC_MIN_WINS = 12  #of 16 greedy battles against the heuristic bot (BC wins ~95%)
 HELDOUT_MIN_WINS = 12  #of 16 greedy battles against the random bot on the held-out teams
+
+#eval_quick: BC plus two fake runs, so 3 agents x 3 bots x 2 team sets x 2 modes matrix cells, the 3 bot-vs-bot
+#Elo pairs plus BC vs fake-s0 (seed 0 of the fake recipe), and the CPU cost cell
+EVAL_FAKE_RUNS = ("fake-s0", "fake-s1")
+EVAL_MATRIX_CELLS = 36
+EVAL_ELO_CELLS = ("random__maxpower", "random__heuristic", "maxpower__heuristic", "bc__fake-s0")
+EVAL_SECTIONS = ("## 1.", "## 2a.", "## 2b.", "## 2c.", "## 3.", "## 4.", "## 5.", "## 6.")
+EVAL_QUICK_TIMEOUT_S = 2400
 
 #Per-port Showdown logs (scripts/start_server.ps1 and .sh): the env var they set, and the marker of
 #the line they add to config/config.js
@@ -281,6 +292,100 @@ def check_pokechamp_loader(ctx: Context) -> str:
             f"win rate {a['win_rate']:.2f}, CI [{a['ci95'][0]:.3f}, {a['ci95'][1]:.3f}]")
 
 
+def run_eval_matrix(args: list[str], timeout_s: int) -> str:
+    """Run scripts/eval_matrix.py with *args*; returns its output, raising if it exits nonzero."""
+    env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+    result = subprocess.run([sys.executable, "scripts/eval_matrix.py", *args], cwd=PROJECT_ROOT, env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                            errors="replace", timeout=timeout_s)
+    assert result.returncode == 0, f"eval_matrix.py exited {result.returncode}:\n{tail(result.stdout)}"
+    return result.stdout
+
+
+def report_section(text: str, start: str, end: str) -> str:
+    """The part of a RESULTS.md between the headings starting with *start* and *end*."""
+    return text[text.index(start):text.index(end)]
+
+
+def table_rows(text: str) -> list[list[str]]:
+    """The cells of every Markdown table row in *text* (header and separator rows included)."""
+    return [[c.strip() for c in line.strip().strip("|").split("|")] for line in text.splitlines()
+            if line.startswith("|")]
+
+
+def check_eval_quick(ctx: Context) -> str:
+    """eval_matrix.py --quick on port 8000 with two fake runs (copies of BC): every cell played and reported."""
+    import shutil
+
+    root = ctx.tmp / "eval_quick"
+    checkpoints, out, pokechamp = root / "checkpoints", root / "out", root / "pokechamp"
+    pokechamp.mkdir(parents=True)  #empty: no PokéChamp games
+    config = json.loads(PPO_CONFIG.read_text(encoding="utf-8"))
+    for run in EVAL_FAKE_RUNS:
+        (checkpoints / run).mkdir(parents=True)
+        shutil.copy(BC_CHECKPOINT, checkpoints / run / "best.pt")
+        (checkpoints / run / "config.json").write_text(json.dumps({**config, "run": run, "finished": True}),
+                                                      encoding="utf-8")
+        (checkpoints / run / "log.csv").write_text("iteration,battles,hours\n0,256,0.01\n1,256,0.02\n",
+                                                  encoding="utf-8")
+    report = out / "RESULTS.md"
+    output = run_eval_matrix(["--checkpoints-dir", str(checkpoints), "--out", str(out), "--parallel", "1",
+                              "--base-port", str(SERVER_PORT), "--quick", "--pokechamp-dir", str(pokechamp),
+                              "--report", str(report)], EVAL_QUICK_TIMEOUT_S)
+
+    cells = sorted(p.stem for p in (out / "cells").glob("*.json"))
+    elo = sorted(p.stem for p in (out / "elo").glob("*.json"))
+    assert len(cells) == EVAL_MATRIX_CELLS, f"{len(cells)} matrix cells, expected {EVAL_MATRIX_CELLS}"
+    assert elo == sorted(EVAL_ELO_CELLS), f"Elo cells {elo}, expected {sorted(EVAL_ELO_CELLS)}"
+    assert (out / "cost" / "cpu.json").exists(), "no cost/cpu.json"
+    text = report.read_text(encoding="utf-8")
+    absent = [s for s in EVAL_SECTIONS if s not in text]
+    assert not absent, f"RESULTS.md lacks sections {absent}"
+    empty = [row for row in table_rows(text) if any("missing" in c for c in row)]
+    assert not empty, f"RESULTS.md has unfilled table cells: {empty[:3]}"
+    slide = table_rows(report_section(text, "## 1.", "## 2a."))[2:]
+    assert [r[0] for r in slide] == ["BC only", "fake"], f"slide-12 rows {[r[0] for r in slide]}"
+    assert all(r[-1] == "not run" for r in slide), f"PokéChamp column {[r[-1] for r in slide]}, expected not run"
+    played = output.count("] DONE ")
+    return f"{len(cells)} matrix + {len(elo)} Elo + 1 cost cells played ({played} this run), RESULTS.md complete"
+
+
+def check_eval_report_only(ctx: Context) -> str:
+    """eval_matrix.py --report-only on eval_quick's saved output plus the PokéChamp fixture: no battles, PokéChamp merged."""
+    import shutil
+
+    root = ctx.tmp / "eval_report_only"
+    out, pokechamp = root / "out", root / "pokechamp"
+    shutil.copytree(EVAL_FIXTURE_DIR, out)
+    pokechamp.mkdir(parents=True)
+    #The fixture's agents renamed to two of the evaluation's agents
+    for source, agent in (("fixture-a.jsonl", "fake-s0"), ("fixture-b.jsonl", "bc")):
+        lines = [json.loads(line) for line in (POKECHAMP_FIXTURE_DIR / source).read_text(encoding="utf-8").splitlines()
+                 if line.strip()]
+        (pokechamp / f"{agent}.jsonl").write_text("".join(json.dumps({**r, "agent": agent}) + "\n" for r in lines),
+                                                  encoding="utf-8")
+    saved = {p: p.stat().st_mtime_ns for p in out.rglob("*.json")}
+    report = out / "RESULTS.md"
+    output = run_eval_matrix(["--checkpoints-dir", str(root / "no-checkpoints"), "--out", str(out), "--report-only",
+                              "--pokechamp-dir", str(pokechamp), "--report", str(report)], 600)
+
+    assert "played 0 battles" in output, "--report-only did not say it played 0 battles"
+    assert all(p.stat().st_mtime_ns == t for p, t in saved.items()), "--report-only changed a saved cell"
+    text = report.read_text(encoding="utf-8")
+    slide = {r[0]: r for r in table_rows(report_section(text, "## 1.", "## 2a."))[2:]}
+    #fixture-a: 3 wins, 1 loss, 1 tie (timeout and error left out); fixture-b: 1 loss
+    assert slide["fake"][-1].startswith("60.0%") and "n=5" in slide["fake"][-1], f"fake: {slide['fake'][-1]}"
+    assert slide["BC only"][-1].startswith("0.0%") and "n=1" in slide["BC only"][-1], f"BC: {slide['BC only'][-1]}"
+    elo_rows = {r[0] for r in table_rows(report_section(text, "## 3.", "## 4."))}
+    assert "pokechamp" in elo_rows, "no PokéChamp row in the Elo table"
+    elo = json.loads((out / "elo.json").read_text(encoding="utf-8"))
+    attached = sorted(p["a"] for p in elo["pairs"] if p["b"] == "pokechamp")
+    assert attached == ["bc[greedy]", "fake-s0[greedy]"], f"PokéChamp attached to {attached}"
+    assert "pokechamp" in elo["ratings"], "PokéChamp has no Elo rating"
+    return (f"PokéChamp column: fake {slide['fake'][-1]}; Elo pokechamp {elo['ratings']['pokechamp']:.0f} "
+            f"(attached to {', '.join(attached)})")
+
+
 def verify_bc_strength(output: str, ctx: Context) -> tuple[bool, str]:
     """Pass if the BC model won at least BC_MIN_WINS of its 16 greedy battles."""
     result = json.loads((ctx.tmp / "bc_strength.json").read_text())["results"]["heuristic/greedy"]
@@ -317,6 +422,10 @@ CHECKS = [
           "pokebot.eval.pokechamp on tests/fixtures/pokechamp: counts, timeouts/errors out of the win rate, "
           "Wilson CI, latency means",
           function=check_pokechamp_loader),
+    Check("eval_report_only", "offline",
+          "eval_matrix.py --report-only on tests/fixtures/eval_matrix + the PokéChamp fixture: no battles, "
+          "PokéChamp column and Elo node (greedy)",
+          function=check_eval_report_only),
     Check("smoke", "server", "scripts/smoke_test.py: one random battle finishes",
           command=["scripts/smoke_test.py"], expect="Winner:", timeout_s=300),
     Check("actions", "server", "scripts/test_actions.py: every chosen action maps to a legal order",
@@ -343,6 +452,9 @@ CHECKS = [
     Check("ppo_shaped_smoke", "server",
           "scripts/test_ppo.py --shaped: |Phi| <= 0.5 on 200 real states, a 64-battle --reward shaped run from BC",
           command=["scripts/test_ppo.py", "--shaped"], expect="All PPO shaped tests passed."),
+    Check("eval_quick", "server",
+          "eval_matrix.py --quick on port 8000, BC + fake-s0/fake-s1: 36 matrix, 4 Elo, 1 cost cell; RESULTS.md filled",
+          function=check_eval_quick, timeout_s=EVAL_QUICK_TIMEOUT_S),
     Check("replay", "data", "scripts/bc/check_replay.py --n 200: dataset logs replay through poke-env",
           command=["scripts/bc/check_replay.py", "--n", "200"]),
     Check("labels", "data", "scripts/bc/spot_check.py --verify --n 200: extracted labels match the logs",
