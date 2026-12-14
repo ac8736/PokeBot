@@ -1,79 +1,79 @@
 {
  "method": "Bradley-Terry maximum likelihood (MM), ties = half a win each, 1 virtual draw per pair, anchor random = 1000, percentile bootstrap",
  "ratings": {
-  "bc[greedy]": 1927.8774562363333,
-  "bc[sampled]": 1724.9680014115852,
-  "bcppo-shaped-s0[greedy]": 1943.5240933927842,
-  "bcppo-shaped-s0[sampled]": 1842.7191999067145,
-  "bcppo-sparse-s0[greedy]": 1962.346586542043,
-  "bcppo-sparse-s0[sampled]": 1843.9072470835185,
-  "heuristic": 1703.7683431222654,
-  "maxpower": 1441.8653827496812,
-  "pokechamp": 1589.8382402349735,
+  "bc[greedy]": 1924.5485645435497,
+  "bc[sampled]": 1724.9761632365496,
+  "bcppo-shaped-s0[greedy]": 1943.534286435398,
+  "bcppo-shaped-s0[sampled]": 1842.727983417085,
+  "bcppo-sparse-s0[greedy]": 1966.2300374175168,
+  "bcppo-sparse-s0[sampled]": 1843.9160348435298,
+  "heuristic": 1703.782282306018,
+  "maxpower": 1441.8644228084356,
+  "pokechamp": 1617.0211922188719,
   "random": 1000.0,
-  "scratch-sparse-s0[greedy]": 1438.6269677671648,
-  "scratch-sparse-s0[sampled]": 1471.1950162671692
+  "scratch-sparse-s0[greedy]": 1438.6308458492244,
+  "scratch-sparse-s0[sampled]": 1471.2005137199712
  },
  "ci95": {
   "bc[greedy]": [
-   1877.2451227134657,
-   1981.2137135449802
+   1873.848361941081,
+   1976.8865191405205
   ],
   "bc[sampled]": [
-   1687.255525819876,
-   1765.9651021963666
+   1686.4967453877855,
+   1766.9535658461266
   ],
   "bcppo-shaped-s0[greedy]": [
-   1892.850836055227,
-   1996.2952882829693
+   1894.415159490923,
+   1996.9945158908008
   ],
   "bcppo-shaped-s0[sampled]": [
-   1800.2501473911589,
-   1887.4658431326995
+   1802.5530644853284,
+   1888.392785269287
   ],
   "bcppo-sparse-s0[greedy]": [
-   1913.9332984471976,
-   2015.2193159557105
+   1917.0683236062582,
+   2021.861925637474
   ],
   "bcppo-sparse-s0[sampled]": [
-   1803.4762493935866,
-   1890.750175573696
+   1803.5404205725192,
+   1889.3578781157505
   ],
   "heuristic": [
-   1668.0602876569847,
-   1743.9052285696253
+   1667.0866348053298,
+   1743.8241342694118
   ],
   "maxpower": [
-   1403.0827898176378,
-   1483.4299586047975
+   1405.3550750822071,
+   1480.854216532318
   ],
   "pokechamp": [
-   1343.7099152005076,
-   1795.019298036446
+   1500.3978324379748,
+   1709.3869601449173
   ],
   "random": [
    1000.0,
    1000.0
   ],
   "scratch-sparse-s0[greedy]": [
-   1398.0504347075732,
-   1481.4463140790963
+   1398.8462196570274,
+   1478.7666941052537
   ],
   "scratch-sparse-s0[sampled]": [
-   1432.2372933648574,
-   1508.8851434660944
+   1434.5118654653136,
+   1509.653899721137
   ]
  },
  "games": {
-  "bc[greedy]": 1211,
+  "bc[greedy]": 1259,
   "bc[sampled]": 1824,
   "bcppo-shaped-s0[greedy]": 1200,
   "bcppo-shaped-s0[sampled]": 1824,
-  "bcppo-sparse-s0[greedy]": 1200,
+  "bcppo-sparse-s0[greedy]": 1269,
   "bcppo-sparse-s0[sampled]": 1824,
   "heuristic": 3616,
   "maxpower": 3616,
-  "pokechamp": 11,
+  "pokechamp": 128,
   "random": 3616,
   "scratch-sparse-s0[greedy]": 1200,
   "scratch-sparse-s0[sampled]": 1824
@@ -348,9 +348,17 @@
   {
    "a": "bc[greedy]",
    "b": "pokechamp",
-   "a_wins": 10,
+   "a_wins": 49,
    "ties": 0,
-   "b_wins": 1,
+   "b_wins": 10,
+   "source": "Pok\u00e9Champ JSONL (greedy)"
+  },
+  {
+   "a": "bcppo-sparse-s0[greedy]",
+   "b": "pokechamp",
+   "a_wins": 63,
+   "ties": 0,
+   "b_wins": 6,
    "source": "Pok\u00e9Champ JSONL (greedy)"
   }
  ]

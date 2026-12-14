@@ -1,0 +1,103 @@
+{
+ "id": "cost/cuda",
+ "kind": "cost",
+ "agent": "bc",
+ "opponent": "random",
+ "team_set": "heldout",
+ "mode": "greedy",
+ "device": "cuda",
+ "n_per_pair": 4,
+ "agent_checkpoint": "models/bc/bc-best/best.pt",
+ "wins": 64,
+ "battles": 64,
+ "ties": 0,
+ "win_rate": 1.0,
+ "ci95": [
+  0.9433739770288436,
+  1.0
+ ],
+ "avg_turns": 30.53125,
+ "ms_per_decision": 3.147227625496282,
+ "by_bot_team": {
+  "sun": 1.0,
+  "hazard_stack": 1.0,
+  "bulky_setup": 1.0,
+  "sticky_webs": 1.0
+ },
+ "pairs": {
+  "sun vs sun": {
+   "wins": 4,
+   "battles": 4
+  },
+  "sun vs hazard_stack": {
+   "wins": 4,
+   "battles": 4
+  },
+  "sun vs bulky_setup": {
+   "wins": 4,
+   "battles": 4
+  },
+  "sun vs sticky_webs": {
+   "wins": 4,
+   "battles": 4
+  },
+  "hazard_stack vs sun": {
+   "wins": 4,
+   "battles": 4
+  },
+  "hazard_stack vs hazard_stack": {
+   "wins": 4,
+   "battles": 4
+  },
+  "hazard_stack vs bulky_setup": {
+   "wins": 4,
+   "battles": 4
+  },
+  "hazard_stack vs sticky_webs": {
+   "wins": 4,
+   "battles": 4
+  },
+  "bulky_setup vs sun": {
+   "wins": 4,
+   "battles": 4
+  },
+  "bulky_setup vs hazard_stack": {
+   "wins": 4,
+   "battles": 4
+  },
+  "bulky_setup vs bulky_setup": {
+   "wins": 4,
+   "battles": 4
+  },
+  "bulky_setup vs sticky_webs": {
+   "wins": 4,
+   "battles": 4
+  },
+  "sticky_webs vs sun": {
+   "wins": 4,
+   "battles": 4
+  },
+  "sticky_webs vs hazard_stack": {
+   "wins": 4,
+   "battles": 4
+  },
+  "sticky_webs vs bulky_setup": {
+   "wins": 4,
+   "battles": 4
+  },
+  "sticky_webs vs sticky_webs": {
+   "wins": 4,
+   "battles": 4
+  }
+ },
+ "losses": 0,
+ "decisions": 2114,
+ "ms_per_decision_warm": 2.7175785614339785,
+ "device_name": "NVIDIA GeForce RTX 5060 Laptop GPU",
+ "torch_threads": 2,
+ "pokechamp_server_up": false,
+ "seconds": 17.2,
+ "port": 8003,
+ "git_commit": "069e152",
+ "timestamp": "2026-12-14T12:51:29"
+}

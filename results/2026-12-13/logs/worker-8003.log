@@ -70,3 +70,6 @@ DONE elo/bcppo-shaped-s0__bcppo-sparse-s0: 97/208 = 46.6% [40%, 53%] (66s, 64/65
 DONE elo/bcppo-sparse-s0__scratch-sparse-s0: 189/208 = 90.9% [86%, 94%] (35s, 65/65)
 --- 2026-12-13T17:13:46: 1 cells ---
 DONE cost/cpu: 64/64 = 100.0% [94%, 100%] (11s, 1/1)
+--- 2026-12-14T12:50:51: 2 cells ---
+DONE cost/cpu: 64/64 = 100.0% [94%, 100%] (17s, 1/2)
+DONE cost/cuda: 64/64 = 100.0% [94%, 100%] (17s, 2/2)

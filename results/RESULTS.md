@@ -1,6 +1,6 @@
 # PokeBot results
 
-Generated 2026-12-13T17:14:04 by `scripts/eval_matrix.py` from `results/2026-12-13` (evaluation started 2026-12-13T16:35:15 at commit `4389107`; report at commit `4389107`).
+Generated 2026-12-14T12:53:10 by `scripts/eval_matrix.py` from `results/2026-12-13` (evaluation started 2026-12-13T16:35:15 at commit `4389107`; report at commit `069e152`).
 
 Teams: held-out = sun, hazard_stack, bulky_setup, sticky_webs; train = balance, bulky_offense, sample, weather_screens, hyper_offense, stall, sand, volt_turn. Battles per team pair: held-out 25, train 7, Elo 13, cost 4.
 
@@ -11,8 +11,8 @@ Win rates count ties as not won. Each cell: win rate, 95% Wilson interval in bra
 | Agent | Random | Max base power | Heuristic | PokéChamp |
 |---|---|---|---|---|
 | PPO from scratch | 91.8% ± 2.9 (pooled [90.1, 93.2]; 3 seeds, n=1200) | 47.7% ± 1.6 (pooled [44.9, 50.5]; 3 seeds, n=1200) | 17.8% ± 6.4 (pooled [15.8, 20.1]; 3 seeds, n=1200) | not run |
-| BC only | 99.8% [98.6, 100.0], n=400 | 93.2% [90.4, 95.3], n=400 | 79.5% [75.3, 83.2], n=400 | 90.9% [62.3, 98.4], n=11 |
-| BC + PPO sparse | 99.8% ± 0.1 (pooled [99.4, 100.0]; 3 seeds, n=1200) | 95.2% ± 0.4 (pooled [93.8, 96.2]; 3 seeds, n=1200) | 81.2% ± 0.8 (pooled [78.9, 83.3]; 3 seeds, n=1200) | not run |
+| BC only | 99.8% [98.6, 100.0], n=400 | 93.2% [90.4, 95.3], n=400 | 79.5% [75.3, 83.2], n=400 | 83.1% [71.5, 90.5], n=59 |
+| BC + PPO sparse | 99.8% ± 0.1 (pooled [99.4, 100.0]; 3 seeds, n=1200) | 95.2% ± 0.4 (pooled [93.8, 96.2]; 3 seeds, n=1200) | 81.2% ± 0.8 (pooled [78.9, 83.3]; 3 seeds, n=1200) | 91.3% [82.3, 96.0], n=69 (s0 only) |
 | BC + PPO shaped | 99.8% ± 0.1 (pooled [99.4, 100.0]; 3 seeds, n=1200) | 94.8% ± 1.2 (pooled [93.3, 95.9]; 3 seeds, n=1200) | 81.2% ± 2.2 (pooled [78.9, 83.4]; 3 seeds, n=1200) | not run |
 
 ## 2a. Held-out teams, sampled
@@ -110,17 +110,17 @@ Maximum-likelihood Bradley-Terry fit of every pairwise count below, anchored at 
 
 | Agent | Elo | 95% CI | Battles |
 |---|---|---|---|
-| bcppo-sparse-s0[greedy] | 1962 | [1914, 2015] | 1200 |
-| bcppo-shaped-s0[greedy] | 1944 | [1893, 1996] | 1200 |
-| bc[greedy] | 1928 | [1877, 1981] | 1211 |
-| bcppo-sparse-s0[sampled] | 1844 | [1803, 1891] | 1824 |
-| bcppo-shaped-s0[sampled] | 1843 | [1800, 1887] | 1824 |
-| bc[sampled] | 1725 | [1687, 1766] | 1824 |
-| heuristic | 1704 | [1668, 1744] | 3616 |
-| pokechamp | 1590 | [1344, 1795] | 11 |
-| scratch-sparse-s0[sampled] | 1471 | [1432, 1509] | 1824 |
-| maxpower | 1442 | [1403, 1483] | 3616 |
-| scratch-sparse-s0[greedy] | 1439 | [1398, 1481] | 1200 |
+| bcppo-sparse-s0[greedy] | 1966 | [1917, 2022] | 1269 |
+| bcppo-shaped-s0[greedy] | 1944 | [1894, 1997] | 1200 |
+| bc[greedy] | 1925 | [1874, 1977] | 1259 |
+| bcppo-sparse-s0[sampled] | 1844 | [1804, 1889] | 1824 |
+| bcppo-shaped-s0[sampled] | 1843 | [1803, 1888] | 1824 |
+| bc[sampled] | 1725 | [1686, 1767] | 1824 |
+| heuristic | 1704 | [1667, 1744] | 3616 |
+| pokechamp | 1617 | [1500, 1709] | 128 |
+| scratch-sparse-s0[sampled] | 1471 | [1435, 1510] | 1824 |
+| maxpower | 1442 | [1405, 1481] | 3616 |
+| scratch-sparse-s0[greedy] | 1439 | [1399, 1479] | 1200 |
 | random | 1000 | [1000, 1000] | 3616 |
 
 **Pairwise counts**
@@ -160,24 +160,24 @@ Maximum-likelihood Bradley-Terry fit of every pairwise count below, anchored at 
 | bcppo-shaped-s0[sampled] | bcppo-sparse-s0[sampled] | 97 | 0 | 111 | 208 | round robin (sampled) |
 | bcppo-shaped-s0[sampled] | scratch-sparse-s0[sampled] | 183 | 0 | 25 | 208 | round robin (sampled) |
 | bcppo-sparse-s0[sampled] | scratch-sparse-s0[sampled] | 189 | 0 | 19 | 208 | round robin (sampled) |
-| bc[greedy] | pokechamp | 10 | 0 | 1 | 11 | PokéChamp JSONL (greedy) |
+| bc[greedy] | pokechamp | 49 | 0 | 10 | 59 | PokéChamp JSONL (greedy) |
+| bcppo-sparse-s0[greedy] | pokechamp | 63 | 0 | 6 | 69 | PokéChamp JSONL (greedy) |
 
 ## 4. Cost
-
-> **Provisional:** measured while PokéChamp's server (port 8002) was up on this laptop, so CPU and GPU were shared. Re-measure on an idle machine (RUNBOOK entry 8, Monday step).
 
 **PokéChamp vs ours, from the PokéChamp JSONL** (mean ms per decision per battle, timeouts and errors included; the ratio only where the battles ran on this laptop's GPU, NVIDIA GeForce RTX 5060 Laptop GPU)
 
 | Agent | Ours (ms) | PokéChamp (ms) | PokéChamp / ours | PokéChamp model | Machine GPU | Battles |
 |---|---|---|---|---|---|---|
-| bc | 2.34 | 47,327 | 20,202x | llama3.1:8b | NVIDIA GeForce RTX 5060 Laptop GPU | 11 |
+| bc | 2.19 | 45,738 | 20,845x | llama3.1:8b | NVIDIA GeForce RTX 5060 Laptop GPU | 59 |
+| bcppo-sparse-s0 | 1.82 | 28,215 | different machine, ratio not comparable | llama3.1:8b | NVIDIA GeForce RTX 5070 | 69 |
 
 **Our ms per decision** (BC vs Random, held-out teams, greedy, one battle at a time; warm: the first decision, which pays for warm-up, left out; includes encoding the battle and the legal-action mask)
 
 | Device | ms / decision | Decisions | Battles | Hardware |
 |---|---|---|---|---|
-| CPU | 1.23 | 1926 | 64 | Intel64 Family 6 Model 186 Stepping 2, GenuineIntel, 2 torch threads |
-| CUDA | not measured yet (run --cost-only --cost-devices cuda) |  |  |  |
+| CPU | 1.64 | 2023 | 64 | Intel64 Family 6 Model 186 Stepping 2, GenuineIntel, 2 torch threads |
+| CUDA | 2.72 | 2114 | 64 | NVIDIA GeForce RTX 5060 Laptop GPU |
 
 **Parameters:** 2,831,508 (every agent has the same network)
 
@@ -212,8 +212,7 @@ Held-out human decisions (`models/bc/bc-best/eval_test.json`, split `test`, 1,24
 |---|---|
 | Matrix cells | 50,880 |
 | Elo round robin (bot vs bot, head to head) | 1,872 |
-| Cost | 64 |
-| PokéChamp (wins + losses + ties) | 11 |
+| Cost | 128 |
+| PokéChamp (wins + losses + ties) | 128 |
 
-- No PokéChamp games: bcppo-shaped-s0, bcppo-shaped-s1, bcppo-shaped-s2, bcppo-sparse-s0, bcppo-sparse-s1, bcppo-sparse-s2, scratch-sparse-s0, scratch-sparse-s1, scratch-sparse-s2
-- Cost on CUDA: not measured yet
+- No PokéChamp games: bcppo-shaped-s0, bcppo-shaped-s1, bcppo-shaped-s2, bcppo-sparse-s1, bcppo-sparse-s2, scratch-sparse-s0, scratch-sparse-s1, scratch-sparse-s2

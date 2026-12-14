@@ -16,8 +16,8 @@
   0.9433739770288436,
   1.0
  ],
- "avg_turns": 27.640625,
- "ms_per_decision": 1.2388491693397923,
+ "avg_turns": 29.140625,
+ "ms_per_decision": 1.6456043993640097,
  "by_bot_team": {
   "sun": 1.0,
   "hazard_stack": 1.0,
@@ -91,13 +91,13 @@
   }
  },
  "losses": 0,
- "decisions": 1926,
- "ms_per_decision_warm": 1.2332430650108168,
+ "decisions": 2023,
+ "ms_per_decision_warm": 1.6446052422898092,
  "device_name": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
  "torch_threads": 2,
- "pokechamp_server_up": true,
- "seconds": 10.7,
+ "pokechamp_server_up": false,
+ "seconds": 16.7,
  "port": 8003,
- "git_commit": "4389107",
- "timestamp": "2026-12-13T17:14:00"
+ "git_commit": "069e152",
+ "timestamp": "2026-12-14T12:51:12"
 }

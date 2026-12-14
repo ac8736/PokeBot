@@ -1,5 +1,5 @@
 {
- "provisional": true,
+ "provisional": false,
  "laptop_gpu": "NVIDIA GeForce RTX 5060 Laptop GPU",
  "devices": {
   "cpu": {
@@ -20,8 +20,8 @@
     0.9433739770288436,
     1.0
    ],
-   "avg_turns": 27.640625,
-   "ms_per_decision": 1.2388491693397923,
+   "avg_turns": 29.140625,
+   "ms_per_decision": 1.6456043993640097,
    "by_bot_team": {
     "sun": 1.0,
     "hazard_stack": 1.0,
@@ -95,15 +95,118 @@
     }
    },
    "losses": 0,
-   "decisions": 1926,
-   "ms_per_decision_warm": 1.2332430650108168,
+   "decisions": 2023,
+   "ms_per_decision_warm": 1.6446052422898092,
    "device_name": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
    "torch_threads": 2,
-   "pokechamp_server_up": true,
-   "seconds": 10.7,
+   "pokechamp_server_up": false,
+   "seconds": 16.7,
    "port": 8003,
-   "git_commit": "4389107",
-   "timestamp": "2026-12-13T17:14:00"
+   "git_commit": "069e152",
+   "timestamp": "2026-12-14T12:51:12"
+  },
+  "cuda": {
+   "id": "cost/cuda",
+   "kind": "cost",
+   "agent": "bc",
+   "opponent": "random",
+   "team_set": "heldout",
+   "mode": "greedy",
+   "device": "cuda",
+   "n_per_pair": 4,
+   "agent_checkpoint": "models/bc/bc-best/best.pt",
+   "wins": 64,
+   "battles": 64,
+   "ties": 0,
+   "win_rate": 1.0,
+   "ci95": [
+    0.9433739770288436,
+    1.0
+   ],
+   "avg_turns": 30.53125,
+   "ms_per_decision": 3.147227625496282,
+   "by_bot_team": {
+    "sun": 1.0,
+    "hazard_stack": 1.0,
+    "bulky_setup": 1.0,
+    "sticky_webs": 1.0
+   },
+   "pairs": {
+    "sun vs sun": {
+     "wins": 4,
+     "battles": 4
+    },
+    "sun vs hazard_stack": {
+     "wins": 4,
+     "battles": 4
+    },
+    "sun vs bulky_setup": {
+     "wins": 4,
+     "battles": 4
+    },
+    "sun vs sticky_webs": {
+     "wins": 4,
+     "battles": 4
+    },
+    "hazard_stack vs sun": {
+     "wins": 4,
+     "battles": 4
+    },
+    "hazard_stack vs hazard_stack": {
+     "wins": 4,
+     "battles": 4
+    },
+    "hazard_stack vs bulky_setup": {
+     "wins": 4,
+     "battles": 4
+    },
+    "hazard_stack vs sticky_webs": {
+     "wins": 4,
+     "battles": 4
+    },
+    "bulky_setup vs sun": {
+     "wins": 4,
+     "battles": 4
+    },
+    "bulky_setup vs hazard_stack": {
+     "wins": 4,
+     "battles": 4
+    },
+    "bulky_setup vs bulky_setup": {
+     "wins": 4,
+     "battles": 4
+    },
+    "bulky_setup vs sticky_webs": {
+     "wins": 4,
+     "battles": 4
+    },
+    "sticky_webs vs sun": {
+     "wins": 4,
+     "battles": 4
+    },
+    "sticky_webs vs hazard_stack": {
+     "wins": 4,
+     "battles": 4
+    },
+    "sticky_webs vs bulky_setup": {
+     "wins": 4,
+     "battles": 4
+    },
+    "sticky_webs vs sticky_webs": {
+     "wins": 4,
+     "battles": 4
+    }
+   },
+   "losses": 0,
+   "decisions": 2114,
+   "ms_per_decision_warm": 2.7175785614339785,
+   "device_name": "NVIDIA GeForce RTX 5060 Laptop GPU",
+   "torch_threads": 2,
+   "pokechamp_server_up": false,
+   "seconds": 17.2,
+   "port": 8003,
+   "git_commit": "069e152",
+   "timestamp": "2026-12-14T12:51:29"
   }
  },
  "params": [
@@ -111,21 +214,38 @@
  ],
  "pokechamp": {
   "bc": {
-   "wins": 10,
-   "losses": 1,
+   "wins": 49,
+   "losses": 10,
    "ties": 0,
-   "battles": 11,
+   "battles": 59,
    "timeouts": 0,
    "errors": 0,
-   "win_rate": 0.9090909090909091,
+   "win_rate": 0.8305084745762712,
    "ci95": [
-    0.6226353745137962,
-    0.9837682477371741
+    0.7153653834518579,
+    0.9052426214366236
    ],
-   "our_ms": 2.3427272727272728,
-   "pokechamp_ms": 47326.93636363636,
+   "our_ms": 2.1942372881355934,
+   "pokechamp_ms": 45738.02542372881,
    "model": "llama3.1:8b",
    "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+  },
+  "bcppo-sparse-s0": {
+   "wins": 63,
+   "losses": 6,
+   "ties": 0,
+   "battles": 69,
+   "timeouts": 0,
+   "errors": 0,
+   "win_rate": 0.9130434782608695,
+   "ci95": [
+    0.8229829488715114,
+    0.9595369298790927
+   ],
+   "our_ms": 1.8234782608695652,
+   "pokechamp_ms": 28214.760869565216,
+   "model": "llama3.1:8b",
+   "gpu": "NVIDIA GeForce RTX 5070"
   }
  },
  "training": {
