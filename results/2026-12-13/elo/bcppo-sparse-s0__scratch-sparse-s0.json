@@ -1,0 +1,100 @@
+{
+ "id": "elo/bcppo-sparse-s0__scratch-sparse-s0",
+ "kind": "elo",
+ "agent": "bcppo-sparse-s0",
+ "opponent": "scratch-sparse-s0",
+ "team_set": "heldout",
+ "mode": "sampled",
+ "n_per_pair": 13,
+ "agent_checkpoint": "checkpoints/ppo/bcppo-sparse-s0/best.pt",
+ "opponent_checkpoint": "checkpoints/ppo/scratch-sparse-s0/best.pt",
+ "wins": 189,
+ "battles": 208,
+ "ties": 0,
+ "win_rate": 0.9086538461538461,
+ "ci95": [
+  0.8617450676608798,
+  0.9407413183936062
+ ],
+ "avg_turns": 27.625,
+ "ms_per_decision": 1.4972516914954372,
+ "by_bot_team": {
+  "sun": 0.9038461538461539,
+  "hazard_stack": 0.8461538461538461,
+  "bulky_setup": 1.0,
+  "sticky_webs": 0.8846153846153846
+ },
+ "pairs": {
+  "sun vs sun": {
+   "wins": 12,
+   "battles": 13
+  },
+  "sun vs hazard_stack": {
+   "wins": 11,
+   "battles": 13
+  },
+  "sun vs bulky_setup": {
+   "wins": 13,
+   "battles": 13
+  },
+  "sun vs sticky_webs": {
+   "wins": 11,
+   "battles": 13
+  },
+  "hazard_stack vs sun": {
+   "wins": 11,
+   "battles": 13
+  },
+  "hazard_stack vs hazard_stack": {
+   "wins": 11,
+   "battles": 13
+  },
+  "hazard_stack vs bulky_setup": {
+   "wins": 13,
+   "battles": 13
+  },
+  "hazard_stack vs sticky_webs": {
+   "wins": 9,
+   "battles": 13
+  },
+  "bulky_setup vs sun": {
+   "wins": 13,
+   "battles": 13
+  },
+  "bulky_setup vs hazard_stack": {
+   "wins": 13,
+   "battles": 13
+  },
+  "bulky_setup vs bulky_setup": {
+   "wins": 13,
+   "battles": 13
+  },
+  "bulky_setup vs sticky_webs": {
+   "wins": 13,
+   "battles": 13
+  },
+  "sticky_webs vs sun": {
+   "wins": 12,
+   "battles": 13
+  },
+  "sticky_webs vs hazard_stack": {
+   "wins": 10,
+   "battles": 13
+  },
+  "sticky_webs vs bulky_setup": {
+   "wins": 13,
+   "battles": 13
+  },
+  "sticky_webs vs sticky_webs": {
+   "wins": 11,
+   "battles": 13
+  }
+ },
+ "losses": 19,
+ "decisions": 6444,
+ "ms_per_decision_warm": 1.497224352010241,
+ "seconds": 35.0,
+ "port": 8003,
+ "git_commit": "4389107",
+ "timestamp": "2026-12-13T17:12:40"
+}

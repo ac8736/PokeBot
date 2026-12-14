@@ -1,0 +1,357 @@
+{
+ "method": "Bradley-Terry maximum likelihood (MM), ties = half a win each, 1 virtual draw per pair, anchor random = 1000, percentile bootstrap",
+ "ratings": {
+  "bc[greedy]": 1927.8774562363333,
+  "bc[sampled]": 1724.9680014115852,
+  "bcppo-shaped-s0[greedy]": 1943.5240933927842,
+  "bcppo-shaped-s0[sampled]": 1842.7191999067145,
+  "bcppo-sparse-s0[greedy]": 1962.346586542043,
+  "bcppo-sparse-s0[sampled]": 1843.9072470835185,
+  "heuristic": 1703.7683431222654,
+  "maxpower": 1441.8653827496812,
+  "pokechamp": 1589.8382402349735,
+  "random": 1000.0,
+  "scratch-sparse-s0[greedy]": 1438.6269677671648,
+  "scratch-sparse-s0[sampled]": 1471.1950162671692
+ },
+ "ci95": {
+  "bc[greedy]": [
+   1877.2451227134657,
+   1981.2137135449802
+  ],
+  "bc[sampled]": [
+   1687.255525819876,
+   1765.9651021963666
+  ],
+  "bcppo-shaped-s0[greedy]": [
+   1892.850836055227,
+   1996.2952882829693
+  ],
+  "bcppo-shaped-s0[sampled]": [
+   1800.2501473911589,
+   1887.4658431326995
+  ],
+  "bcppo-sparse-s0[greedy]": [
+   1913.9332984471976,
+   2015.2193159557105
+  ],
+  "bcppo-sparse-s0[sampled]": [
+   1803.4762493935866,
+   1890.750175573696
+  ],
+  "heuristic": [
+   1668.0602876569847,
+   1743.9052285696253
+  ],
+  "maxpower": [
+   1403.0827898176378,
+   1483.4299586047975
+  ],
+  "pokechamp": [
+   1343.7099152005076,
+   1795.019298036446
+  ],
+  "random": [
+   1000.0,
+   1000.0
+  ],
+  "scratch-sparse-s0[greedy]": [
+   1398.0504347075732,
+   1481.4463140790963
+  ],
+  "scratch-sparse-s0[sampled]": [
+   1432.2372933648574,
+   1508.8851434660944
+  ]
+ },
+ "games": {
+  "bc[greedy]": 1211,
+  "bc[sampled]": 1824,
+  "bcppo-shaped-s0[greedy]": 1200,
+  "bcppo-shaped-s0[sampled]": 1824,
+  "bcppo-sparse-s0[greedy]": 1200,
+  "bcppo-sparse-s0[sampled]": 1824,
+  "heuristic": 3616,
+  "maxpower": 3616,
+  "pokechamp": 11,
+  "random": 3616,
+  "scratch-sparse-s0[greedy]": 1200,
+  "scratch-sparse-s0[sampled]": 1824
+ },
+ "dropped": [],
+ "bootstrap_reps": 1000,
+ "pairs": [
+  {
+   "a": "bc[greedy]",
+   "b": "random",
+   "a_wins": 399,
+   "ties": 0,
+   "b_wins": 1,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "bc[sampled]",
+   "b": "random",
+   "a_wins": 396,
+   "ties": 0,
+   "b_wins": 4,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "bc[greedy]",
+   "b": "maxpower",
+   "a_wins": 373,
+   "ties": 0,
+   "b_wins": 27,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "bc[sampled]",
+   "b": "maxpower",
+   "a_wins": 319,
+   "ties": 0,
+   "b_wins": 81,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "bc[greedy]",
+   "b": "heuristic",
+   "a_wins": 318,
+   "ties": 0,
+   "b_wins": 82,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "bc[sampled]",
+   "b": "heuristic",
+   "a_wins": 209,
+   "ties": 0,
+   "b_wins": 191,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "bcppo-shaped-s0[greedy]",
+   "b": "random",
+   "a_wins": 399,
+   "ties": 0,
+   "b_wins": 1,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "bcppo-shaped-s0[sampled]",
+   "b": "random",
+   "a_wins": 396,
+   "ties": 0,
+   "b_wins": 4,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "bcppo-shaped-s0[greedy]",
+   "b": "maxpower",
+   "a_wins": 384,
+   "ties": 0,
+   "b_wins": 16,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "bcppo-shaped-s0[sampled]",
+   "b": "maxpower",
+   "a_wins": 380,
+   "ties": 0,
+   "b_wins": 20,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "bcppo-shaped-s0[greedy]",
+   "b": "heuristic",
+   "a_wins": 315,
+   "ties": 0,
+   "b_wins": 85,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "bcppo-shaped-s0[sampled]",
+   "b": "heuristic",
+   "a_wins": 278,
+   "ties": 0,
+   "b_wins": 122,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "bcppo-sparse-s0[greedy]",
+   "b": "random",
+   "a_wins": 400,
+   "ties": 0,
+   "b_wins": 0,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "bcppo-sparse-s0[sampled]",
+   "b": "random",
+   "a_wins": 397,
+   "ties": 0,
+   "b_wins": 3,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "bcppo-sparse-s0[greedy]",
+   "b": "maxpower",
+   "a_wins": 381,
+   "ties": 0,
+   "b_wins": 19,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "bcppo-sparse-s0[sampled]",
+   "b": "maxpower",
+   "a_wins": 360,
+   "ties": 0,
+   "b_wins": 40,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "bcppo-sparse-s0[greedy]",
+   "b": "heuristic",
+   "a_wins": 326,
+   "ties": 0,
+   "b_wins": 74,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "bcppo-sparse-s0[sampled]",
+   "b": "heuristic",
+   "a_wins": 275,
+   "ties": 0,
+   "b_wins": 125,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "scratch-sparse-s0[greedy]",
+   "b": "random",
+   "a_wins": 371,
+   "ties": 0,
+   "b_wins": 29,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "scratch-sparse-s0[sampled]",
+   "b": "random",
+   "a_wins": 381,
+   "ties": 0,
+   "b_wins": 19,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "scratch-sparse-s0[greedy]",
+   "b": "maxpower",
+   "a_wins": 198,
+   "ties": 0,
+   "b_wins": 202,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "scratch-sparse-s0[sampled]",
+   "b": "maxpower",
+   "a_wins": 205,
+   "ties": 0,
+   "b_wins": 195,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "scratch-sparse-s0[greedy]",
+   "b": "heuristic",
+   "a_wins": 71,
+   "ties": 0,
+   "b_wins": 329,
+   "source": "matrix (heldout, greedy)"
+  },
+  {
+   "a": "scratch-sparse-s0[sampled]",
+   "b": "heuristic",
+   "a_wins": 97,
+   "ties": 0,
+   "b_wins": 303,
+   "source": "matrix (heldout, sampled)"
+  },
+  {
+   "a": "random",
+   "b": "maxpower",
+   "a_wins": 25,
+   "ties": 0,
+   "b_wins": 183,
+   "source": "round robin (sampled)"
+  },
+  {
+   "a": "random",
+   "b": "heuristic",
+   "a_wins": 0,
+   "ties": 0,
+   "b_wins": 208,
+   "source": "round robin (sampled)"
+  },
+  {
+   "a": "maxpower",
+   "b": "heuristic",
+   "a_wins": 31,
+   "ties": 0,
+   "b_wins": 177,
+   "source": "round robin (sampled)"
+  },
+  {
+   "a": "bc[sampled]",
+   "b": "bcppo-shaped-s0[sampled]",
+   "a_wins": 76,
+   "ties": 0,
+   "b_wins": 132,
+   "source": "round robin (sampled)"
+  },
+  {
+   "a": "bc[sampled]",
+   "b": "bcppo-sparse-s0[sampled]",
+   "a_wins": 72,
+   "ties": 0,
+   "b_wins": 136,
+   "source": "round robin (sampled)"
+  },
+  {
+   "a": "bc[sampled]",
+   "b": "scratch-sparse-s0[sampled]",
+   "a_wins": 178,
+   "ties": 0,
+   "b_wins": 30,
+   "source": "round robin (sampled)"
+  },
+  {
+   "a": "bcppo-shaped-s0[sampled]",
+   "b": "bcppo-sparse-s0[sampled]",
+   "a_wins": 97,
+   "ties": 0,
+   "b_wins": 111,
+   "source": "round robin (sampled)"
+  },
+  {
+   "a": "bcppo-shaped-s0[sampled]",
+   "b": "scratch-sparse-s0[sampled]",
+   "a_wins": 183,
+   "ties": 0,
+   "b_wins": 25,
+   "source": "round robin (sampled)"
+  },
+  {
+   "a": "bcppo-sparse-s0[sampled]",
+   "b": "scratch-sparse-s0[sampled]",
+   "a_wins": 189,
+   "ties": 0,
+   "b_wins": 19,
+   "source": "round robin (sampled)"
+  },
+  {
+   "a": "bc[greedy]",
+   "b": "pokechamp",
+   "a_wins": 10,
+   "ties": 0,
+   "b_wins": 1,
+   "source": "Pok\u00e9Champ JSONL (greedy)"
+  }
+ ]
+}

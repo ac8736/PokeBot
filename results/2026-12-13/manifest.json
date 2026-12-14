@@ -1,0 +1,262 @@
+{
+ "created": "2026-12-13T16:35:15",
+ "git_commit": "4389107",
+ "quick": false,
+ "checkpoints_dir": "checkpoints/ppo",
+ "agents": [
+  {
+   "name": "bc",
+   "recipe": "bc",
+   "seed": null,
+   "checkpoint": "models/bc/bc-best/best.pt",
+   "params": 2831508,
+   "training": null
+  },
+  {
+   "name": "bcppo-shaped-s0",
+   "recipe": "bcppo-shaped",
+   "seed": 0,
+   "checkpoint": "checkpoints/ppo/bcppo-shaped-s0/best.pt",
+   "params": 2831508,
+   "training": {
+    "hours": 0.723333,
+    "battles": 15000,
+    "device": "cpu",
+    "hardware": {
+     "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+     "cpu_count": 16,
+     "platform": "Windows-11-10.0.26200-SP0",
+     "torch": "2.15.0+cu132",
+     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+    },
+    "budget_battles": 15000,
+    "threads": 4,
+    "source": "results/runs/bcppo-shaped-s0"
+   }
+  },
+  {
+   "name": "bcppo-shaped-s1",
+   "recipe": "bcppo-shaped",
+   "seed": 1,
+   "checkpoint": "checkpoints/ppo/bcppo-shaped-s1/best.pt",
+   "params": 2831508,
+   "training": {
+    "hours": 0.80402,
+    "battles": 15000,
+    "device": "cpu",
+    "hardware": {
+     "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+     "cpu_count": 16,
+     "platform": "Windows-11-10.0.26200-SP0",
+     "torch": "2.15.0+cu132",
+     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+    },
+    "budget_battles": 15000,
+    "threads": 4,
+    "source": "results/runs/bcppo-shaped-s1"
+   }
+  },
+  {
+   "name": "bcppo-shaped-s2",
+   "recipe": "bcppo-shaped",
+   "seed": 2,
+   "checkpoint": "checkpoints/ppo/bcppo-shaped-s2/best.pt",
+   "params": 2831508,
+   "training": {
+    "hours": 0.792034,
+    "battles": 15000,
+    "device": "cpu",
+    "hardware": {
+     "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+     "cpu_count": 16,
+     "platform": "Windows-11-10.0.26200-SP0",
+     "torch": "2.15.0+cu132",
+     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+    },
+    "budget_battles": 15000,
+    "threads": 4,
+    "source": "results/runs/bcppo-shaped-s2"
+   }
+  },
+  {
+   "name": "bcppo-sparse-s0",
+   "recipe": "bcppo-sparse",
+   "seed": 0,
+   "checkpoint": "checkpoints/ppo/bcppo-sparse-s0/best.pt",
+   "params": 2831508,
+   "training": {
+    "hours": 0.741045,
+    "battles": 15000,
+    "device": "cpu",
+    "hardware": {
+     "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+     "cpu_count": 16,
+     "platform": "Windows-11-10.0.26200-SP0",
+     "torch": "2.15.0+cu132",
+     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+    },
+    "budget_battles": 15000,
+    "threads": 4,
+    "source": "results/runs/bcppo-sparse-s0"
+   }
+  },
+  {
+   "name": "bcppo-sparse-s1",
+   "recipe": "bcppo-sparse",
+   "seed": 1,
+   "checkpoint": "checkpoints/ppo/bcppo-sparse-s1/best.pt",
+   "params": 2831508,
+   "training": {
+    "hours": 0.799477,
+    "battles": 15000,
+    "device": "cpu",
+    "hardware": {
+     "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+     "cpu_count": 16,
+     "platform": "Windows-11-10.0.26200-SP0",
+     "torch": "2.15.0+cu132",
+     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+    },
+    "budget_battles": 15000,
+    "threads": 4,
+    "source": "results/runs/bcppo-sparse-s1"
+   }
+  },
+  {
+   "name": "bcppo-sparse-s2",
+   "recipe": "bcppo-sparse",
+   "seed": 2,
+   "checkpoint": "checkpoints/ppo/bcppo-sparse-s2/best.pt",
+   "params": 2831508,
+   "training": {
+    "hours": 0.810502,
+    "battles": 15000,
+    "device": "cpu",
+    "hardware": {
+     "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+     "cpu_count": 16,
+     "platform": "Windows-11-10.0.26200-SP0",
+     "torch": "2.15.0+cu132",
+     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+    },
+    "budget_battles": 15000,
+    "threads": 4,
+    "source": "results/runs/bcppo-sparse-s2"
+   }
+  },
+  {
+   "name": "scratch-sparse-s0",
+   "recipe": "scratch-sparse",
+   "seed": 0,
+   "checkpoint": "checkpoints/ppo/scratch-sparse-s0/best.pt",
+   "params": 2831508,
+   "training": {
+    "hours": 0.705921,
+    "battles": 15000,
+    "device": "cpu",
+    "hardware": {
+     "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+     "cpu_count": 16,
+     "platform": "Windows-11-10.0.26200-SP0",
+     "torch": "2.15.0+cu132",
+     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+    },
+    "budget_battles": 15000,
+    "threads": 4,
+    "source": "results/runs/scratch-sparse-s0"
+   }
+  },
+  {
+   "name": "scratch-sparse-s1",
+   "recipe": "scratch-sparse",
+   "seed": 1,
+   "checkpoint": "checkpoints/ppo/scratch-sparse-s1/best.pt",
+   "params": 2831508,
+   "training": {
+    "hours": 0.8464,
+    "battles": 15000,
+    "device": "cpu",
+    "hardware": {
+     "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+     "cpu_count": 16,
+     "platform": "Windows-11-10.0.26200-SP0",
+     "torch": "2.15.0+cu132",
+     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+    },
+    "budget_battles": 15000,
+    "threads": 4,
+    "source": "results/runs/scratch-sparse-s1"
+   }
+  },
+  {
+   "name": "scratch-sparse-s2",
+   "recipe": "scratch-sparse",
+   "seed": 2,
+   "checkpoint": "checkpoints/ppo/scratch-sparse-s2/best.pt",
+   "params": 2831508,
+   "training": {
+    "hours": 0.846274,
+    "battles": 15000,
+    "device": "cpu",
+    "hardware": {
+     "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+     "cpu_count": 16,
+     "platform": "Windows-11-10.0.26200-SP0",
+     "torch": "2.15.0+cu132",
+     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+    },
+    "budget_battles": 15000,
+    "threads": 4,
+    "source": "results/runs/scratch-sparse-s2"
+   }
+  }
+ ],
+ "skipped_runs": [],
+ "elo_agents": [
+  "bc",
+  "bcppo-shaped-s0",
+  "bcppo-sparse-s0",
+  "scratch-sparse-s0"
+ ],
+ "elo_notes": [],
+ "n_teams": {
+  "heldout": 4,
+  "train": 8
+ },
+ "teams": {
+  "heldout": [
+   "sun",
+   "hazard_stack",
+   "bulky_setup",
+   "sticky_webs"
+  ],
+  "train": [
+   "balance",
+   "bulky_offense",
+   "sample",
+   "weather_screens",
+   "hyper_offense",
+   "stall",
+   "sand",
+   "volt_turn"
+  ]
+ },
+ "n_per_pair": {
+  "heldout": 25,
+  "train": 7,
+  "elo": 13,
+  "cost": 4
+ },
+ "eval_hardware": {
+  "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+  "cpu_count": 16,
+  "platform": "Windows-11-10.0.26200-SP0"
+ },
+ "settings": {
+  "concurrency": 8,
+  "threads": 2,
+  "cell_timeout_min": 60,
+  "parallel": 2,
+  "base_port": 8003
+ }
+}
