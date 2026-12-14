@@ -1,6 +1,6 @@
 # PokeBot results
 
-Generated 2026-12-14T12:53:10 by `scripts/eval_matrix.py` from `results/2026-12-13` (evaluation started 2026-12-13T16:35:15 at commit `4389107`; report at commit `069e152`).
+Generated 2026-12-14T13:08:28 by `scripts/eval_matrix.py` from `results/2026-12-13` (evaluation started 2026-12-13T16:35:15 at commit `4389107`; report at commit `4b8ebd4`).
 
 Teams: held-out = sun, hazard_stack, bulky_setup, sticky_webs; train = balance, bulky_offense, sample, weather_screens, hyper_offense, stall, sand, volt_turn. Battles per team pair: held-out 25, train 7, Elo 13, cost 4.
 
@@ -171,6 +171,8 @@ Maximum-likelihood Bradley-Terry fit of every pairwise count below, anchored at 
 |---|---|---|---|---|---|---|
 | bc | 2.19 | 45,738 | 20,845x | llama3.1:8b | NVIDIA GeForce RTX 5060 Laptop GPU | 59 |
 | bcppo-sparse-s0 | 1.82 | 28,215 | different machine, ratio not comparable | llama3.1:8b | NVIDIA GeForce RTX 5070 | 69 |
+
+PokéChamp's battles ran on 2 machines (Machine GPU, the `gpu` field of each JSONL line: bc on NVIDIA GeForce RTX 5060 Laptop GPU; bcppo-sparse-s0 on NVIDIA GeForce RTX 5070). Every line has the same PokéChamp settings (model, algorithm, commit f5c359e), so the win rates from every machine count. Latency only compares on one machine: the ratio uses only battles on this laptop's GPU.
 
 **Our ms per decision** (BC vs Random, held-out teams, greedy, one battle at a time; warm: the first decision, which pays for warm-up, left out; includes encoding the battle and the legal-action mask)
 

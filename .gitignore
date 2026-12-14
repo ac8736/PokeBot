@@ -226,9 +226,10 @@ pokemon-showdown/
 /data/
 /checkpoints/
 
-# Report outputs: nothing under results/ or models/ppo/ is ignored, even files
-# the generic patterns above would catch (*.log, *.cover, ...). These come last
-# so they win; data/, checkpoints/ and pokemon-showdown/ stay ignored
+# Report outputs: results/ and models/ppo/ are not ignored, even files the generic
+# patterns above would catch (*.log, *.cover, ...), except the generated logs listed
+# below. These come last so they win; data/, checkpoints/ and pokemon-showdown/
+# stay ignored
 !/results/
 !/results/**
 !/models/ppo/
@@ -239,3 +240,14 @@ pokemon-showdown/
 
 # And PokéChamp's raw console output (prompts and LLM replies, large), kept only to debug a hung run
 /results/pokechamp/logs/
+
+# Generated logs, kept on disk only: overnight.py's folder (status, plan, server consoles),
+# eval_matrix.py's worker logs and PokéChamp's per-battle console logs (its JSONL stays)
+/results/overnight/
+/results/*/logs/
+/results/pokechamp/serve/*.log
+
+# Local notes for the slides and the report. They are also in .git/info/exclude, but
+# the !/results/** rule above outranks that file, so they need a rule here
+/results/SLIDES.md
+/results/SUMMARY_FOR_REPORT.md

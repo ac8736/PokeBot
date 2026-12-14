@@ -2,6 +2,8 @@
 
 Our models play [PokéChamp](https://github.com/sethkarten/pokechamp) (Karten et al., *PokéChamp: an Expert-level Minimax Language Agent*, 2025) in Gen 9 OU on the held-out teams, with both sides on this laptop: PokéChamp's LLM runs locally in Ollama on the RTX 5060, our network on the CPU. No paid APIs.
 
+The games against bcppo-sparse-s0 were played on Andy's machine (RTX 5070) with the same PokéChamp commit, model and settings; the `gpu` field of each JSONL line says where. Both agents' win rates are valid, but latency only compares on one machine, so the cost comparison uses the laptop's games (against bc) only.
+
 ## What is played
 
 PokéChamp runs **as shipped** at commit `f5c359e`, with its LLM on Ollama `llama3.1:8b`:
@@ -43,13 +45,13 @@ Outputs (all committed):
 | --- | --- |
 | `results/pokechamp/<agent>.jsonl` | One line per battle from our side: `agent, checkpoint, mode, our_team, opp_team, result (win/loss/tie/timeout/error), turns, our_ms_per_decision, pokechamp_ms_per_decision, pokechamp_settings, model, gpu, timestamp` |
 | `results/pokechamp/serve/<agent>.jsonl` | One line per battle from PokéChamp's side: latency spread per decision and per Ollama call (mean, median, p90, max), LLM calls per decision and their histogram, Ollama retries and failures, problems, settings |
-| `results/pokechamp/serve/<agent>.log` | PokéChamp's side's own event log (battles, retries, errors) |
+| `results/pokechamp/serve/<agent>.log` | PokéChamp's side's own event log (battles, retries, errors); git-ignored, kept on disk only |
 
 PokéChamp's full console output (prompts, LLM replies, tracebacks) is appended to **`results\pokechamp\logs\<agent>-serve.log`**, with a `=====` header line each time its side starts or restarts. It is git-ignored (large) and is the first place to look if a run hangs overnight. PokéChamp's own battle logs and replays go to `checkpoints\pokechamp\<its username>\` (git-ignored).
 
 ## Setup from scratch
 
-Once per machine. The repo's own setup (`SETUP.md`: `.venv`, Node.js, the Showdown server) comes first.
+Once per machine. The repo's own setup ("Setup" in the [README](../../README.md): `.venv`, Node.js, the Showdown server) comes first.
 
 1. **uv** (Python project manager PokéChamp uses), in any PowerShell window:
    ```powershell

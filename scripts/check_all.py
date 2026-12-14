@@ -6,7 +6,7 @@ Checks come in three groups:
 
     offline   needs neither the server nor the data (environment, BC checkpoint, .gitignore, teams,
               Showdown logs separate per port, PPO math, PokéChamp results loader, eval report rebuild,
-              ppo_seeds config check, overnight plan)
+              ppo_seeds config check, overnight plan, report figures)
     server    needs a Showdown server on localhost:8000 (smoke, actions, parity, BC strength, PPO runs,
               quick evaluation matrix)
     data      needs the PokéChamp battles in data/raw/gen9ou (skipped when they aren't there)
@@ -77,8 +77,11 @@ EVAL_QUICK_TIMEOUT_S = 2400
 #overnight_dry: an empty checkpoints folder (all 9 runs left), 5 battles/s per run, 2 servers, from 22:00
 OVERNIGHT_RATE = 5.0
 OVERNIGHT_RUNS = [f"{r}-s{s}" for s in (0, 1, 2) for r in ("bcppo-sparse", "scratch-sparse", "bcppo-shaped")]
-OVERNIGHT_EVAL_CELLS, OVERNIGHT_EVAL_BATTLES = 130, 52_816  #BC + 9 runs, as RUNBOOK entry 8 counts them
+OVERNIGHT_EVAL_CELLS, OVERNIGHT_EVAL_BATTLES = 130, 52_816  #BC + 9 runs, as README "Evaluation" counts them
 PPO_SEEDS_RUN = "bcppo-sparse-s0"
+
+#figures: what scripts/make_figures.py draws (keep in sync with its FIGURES)
+FIGURE_NAMES = ("training_heuristic", "heldout_greedy", "elo", "kl_to_bc", "sparse_vs_shaped", "cost", "generalization")
 
 #Per-port Showdown logs (scripts/start_server.ps1 and .sh): the env var they set, and the marker of
 #the line they add to config/config.js
@@ -95,13 +98,16 @@ SHOWDOWN_PATHS_JS = (
     "process.exit(0);"
 )
 
-#Paths .gitignore must leave visible (outputs for the report), and paths it must keep hiding
+#Paths .gitignore must leave visible (committed outputs for the report), and paths it must keep hiding
 NOT_IGNORED = [
-    "results/runs/x/log.csv",
-    "results/overnight/overnight.log",
-    "results/pokechamp/x.jsonl",
-    "results/figures/x.png",
-    "models/ppo/x/best.pt",
+    "results/RESULTS.md",
+    "results/runs/bcppo-sparse-s0/log.csv",
+    "results/2026-12-13/cells/bc__heuristic__heldout__greedy.json",
+    "results/2026-12-13/elo.json",
+    "results/pokechamp/bc.jsonl",
+    "results/pokechamp/serve/bc.jsonl",
+    "results/figures/heldout_greedy.png",
+    "models/ppo/bcppo-sparse-s0/best.pt",
 ]
 STILL_IGNORED = [
     "data/raw/gen9ou/x.parquet",
@@ -109,6 +115,10 @@ STILL_IGNORED = [
     "pokemon-showdown/x.log",
     "results/checks/last.json",
     "results/pokechamp/logs/x-serve.log",
+    #Generated logs stay on disk only
+    "results/overnight/x.log",
+    "results/2026-12-13/logs/x.log",
+    "results/pokechamp/serve/x.log",
 ]
 
 
@@ -167,7 +177,7 @@ def check_gitignore(ctx: Context) -> str:
     wrongly_visible = [p for p in STILL_IGNORED if p not in ignored]
     assert not wrongly_ignored, f"ignored but should be committed: {wrongly_ignored}"
     assert not wrongly_visible, f"should still be ignored: {wrongly_visible}"
-    return f"{len(NOT_IGNORED)} output paths visible, {len(STILL_IGNORED)} private paths ignored"
+    return f"{len(NOT_IGNORED)} output paths visible, {len(STILL_IGNORED)} private or log paths ignored"
 
 
 def check_teams(ctx: Context) -> str:
@@ -457,6 +467,13 @@ def check_overnight_dry(ctx: Context) -> str:
             f"{len(short['runs']['left_out'])} runs; eval {e['cells_total']} cells, {e['battles_total']:,} battles")
 
 
+def verify_figures(output: str, ctx: Context) -> tuple[bool, str]:
+    """Pass if make_figures.py wrote every figure as a non-empty PNG."""
+    pngs = [ctx.tmp / "figures" / f"{name}.png" for name in FIGURE_NAMES]
+    present = [p for p in pngs if p.exists() and p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"]
+    return len(present) == len(pngs), f"{len(present)}/{len(pngs)} PNGs from the committed results"
+
+
 def verify_bc_strength(output: str, ctx: Context) -> tuple[bool, str]:
     """Pass if the BC model won at least BC_MIN_WINS of its 16 greedy battles."""
     result = json.loads((ctx.tmp / "bc_strength.json").read_text())["results"]["heuristic/greedy"]
@@ -478,7 +495,8 @@ CHECKS = [
     Check("bc_loads", "offline",
           f"models/bc/bc-best/best.pt loads: encoder v{BC_ENCODER_VERSION}, {BC_PARAMS:,} params",
           function=check_bc_loads),
-    Check("gitignore", "offline", "results/ and models/ppo/ are not git-ignored; data/, checkpoints/ still are",
+    Check("gitignore", "offline",
+          "results/ and models/ppo/ are not git-ignored except generated logs; data/, checkpoints/ still are",
           function=check_gitignore),
     Check("teams", "offline", "every team in teams/splits.json passes the pinned validator, 6 Pokemon x 4 moves",
           function=check_teams),
@@ -503,6 +521,10 @@ CHECKS = [
     Check("overnight_dry", "offline",
           "overnight.py --dry-run --calibration-rate 5: plan.json for 9 runs fits 07:00, leaves runs out at 01:00",
           function=check_overnight_dry),
+    Check("figures", "offline",
+          "scripts/make_figures.py: the 7 report figures redraw from the committed results (into a temp folder)",
+          command=lambda ctx: ["scripts/make_figures.py", "--out", str(ctx.tmp / "figures")],
+          verify=verify_figures, timeout_s=300),
     Check("smoke", "server", "scripts/smoke_test.py: one random battle finishes",
           command=["scripts/smoke_test.py"], expect="Winner:", timeout_s=300),
     Check("actions", "server", "scripts/test_actions.py: every chosen action maps to a legal order",

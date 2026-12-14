@@ -593,6 +593,28 @@ def load_pokechamp(pokechamp_dir: Path) -> tuple[dict, dict]:
     return summaries, by_mode
 
 
+def pokechamp_machines_note(pokechamp_dir: Path, summaries: dict) -> list[str]:
+    """
+    A note for the cost section when PokéChamp's battles ran on more than one machine.
+
+    Win rates from every machine count as long as PokéChamp's settings (model,
+    algorithm, commit) match, so the note says whether they do; latency only
+    compares on one machine, which the ratio column already handles.
+    """
+    gpus = {agent: s["gpu"] for agent, s in summaries.items() if s.get("gpu")}
+    if len(set(gpus.values())) < 2:
+        return []
+    settings = {json.dumps(r.get("pokechamp_settings"), sort_keys=True) for path in sorted(pokechamp_dir.glob("*.jsonl"))
+                for r in read_lines(path)}
+    commits = sorted({json.loads(s).get("pokechamp_commit") or MISSING for s in settings if s != "null"})
+    same = (f"every line has the same PokéChamp settings (model, algorithm, commit {', '.join(commits)}), so the win "
+            f"rates from every machine count" if len(settings) == 1 else
+            f"PokéChamp's settings differ between lines (commits {', '.join(commits)}); compare win rates with care")
+    return ["", f"PokéChamp's battles ran on {len(set(gpus.values()))} machines (Machine GPU, the `gpu` field of each "
+                f"JSONL line: {'; '.join(f'{a} on {g}' for a, g in gpus.items())}). {same[0].upper()}{same[1:]}. "
+                f"Latency only compares on one machine: the ratio uses only battles on this laptop's GPU."]
+
+
 def load_cells(out: Path, cells: list[dict]) -> tuple[dict, list[str]]:
     """Saved results of *cells* by id, and the ids that are missing."""
     found, missing = {}, []
@@ -786,7 +808,7 @@ def build_report(args, manifest: dict) -> tuple[str, dict, dict, list[str]]:
     lines += ["## 4. Cost", ""]
     if provisional:
         lines += ["> **Provisional:** measured while PokéChamp's server (port 8002) was up on this laptop, so CPU "
-                  "and GPU were shared. Re-measure on an idle machine (RUNBOOK entry 8, Monday step).", ""]
+                  "and GPU were shared. Re-measure on an idle machine (README \"Evaluation\", clean cost numbers).", ""]
     lines += ["**PokéChamp vs ours, from the PokéChamp JSONL** (mean ms per decision per battle, timeouts and "
               f"errors included; the ratio only where the battles ran on this laptop's GPU, {gpu or MISSING})", ""]
     pc_rows = []
@@ -800,6 +822,7 @@ def build_report(args, manifest: dict) -> tuple[str, dict, dict, list[str]]:
                         s["battles"] + s["timeouts"] + s["errors"]])
     lines += (table(["Agent", "Ours (ms)", "PokéChamp (ms)", "PokéChamp / ours", "PokéChamp model", "Machine GPU",
                      "Battles"], pc_rows) if pc_rows else ["No PokéChamp games yet."])
+    lines += pokechamp_machines_note(args.pokechamp_dir, pc_summaries)
     lines += ["", "**Our ms per decision** (BC vs Random, held-out teams, greedy, one battle at a time; warm: the "
               "first decision, which pays for warm-up, left out; includes encoding the battle and the legal-action "
               "mask)",

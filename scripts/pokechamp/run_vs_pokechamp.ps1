@@ -66,7 +66,7 @@ function Stop-Tree($Proc) {
 }
 
 #Checks before starting anything
-if (-not (Test-Path $Python)) { Write-Error "No .venv at $RepoRoot; see SETUP.md." }
+if (-not (Test-Path $Python)) { Write-Error "No .venv at $RepoRoot; see 'Setup' in README.md." }
 if (-not (Test-Path (Join-Path $PokeChampDir "pokechamp\llm_player.py"))) {
     Write-Error "No PokeChamp checkout at $PokeChampDir; see scripts\pokechamp\README.md (setup)."
 }

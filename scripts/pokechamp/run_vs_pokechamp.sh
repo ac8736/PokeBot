@@ -47,7 +47,7 @@ SERVE_LOG="$OUT_DIR/logs/$AGENT_NAME-serve.log"  #PokeChamp's console output, ap
 STATE_DIR="$REPO_ROOT/checkpoints/pokechamp/$AGENT_NAME"  #the ready file (git-ignored)
 
 #Checks before starting anything
-[ -x "$PYTHON" ] || { echo "No .venv at $REPO_ROOT; see SETUP.md." >&2; exit 1; }
+[ -x "$PYTHON" ] || { echo "No .venv at $REPO_ROOT; see 'Setup' in README.md." >&2; exit 1; }
 [ -f "$POKECHAMP_DIR/pokechamp/llm_player.py" ] || {
     echo "No PokeChamp checkout at $POKECHAMP_DIR; see scripts/pokechamp/README.md (setup)." >&2; exit 1; }
 "$PYTHON" -c "import socket,sys; socket.create_connection(('localhost', int(sys.argv[1])), 3)" "$PORT" 2>/dev/null || {

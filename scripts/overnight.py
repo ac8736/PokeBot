@@ -19,8 +19,10 @@ Launched once before bed, in a standalone PowerShell window, it:
        midnight stays in one folder),
     6. at the end, and on failure, copies every finished run's config.json and
        log.csv to results/runs/, checks with git check-ignore that nothing it wrote
-       under results/ is ignored, prints the git commands, and stops only the
-       servers it started.
+       for the report (results/runs/, the evaluation folder, RESULTS.md) is
+       ignored, prints the git commands, and stops only the servers it started.
+       Its own folder (<overnight>) and the evaluation's logs/ folder are local
+       logs, git-ignored on purpose, so they are neither checked nor added.
 
 It keeps Windows awake, logs with timestamps to <overnight>/overnight.log and
 rewrites <overnight>/status.txt every minute. It never waits for input and is
@@ -77,7 +79,8 @@ SERVER_DOWN_RESTART_S = 30  #a live process whose port stays closed this long is
 STATUS_EVERY_S = 60
 RUN_STARTUP_S = 60  #loading a run and its players, added to each run's estimate
 EVAL_STARTUP_S = 120
-#Speeds assumed when not measured: training from RUNBOOK 4 (two runs at once), evaluation from RUNBOOK 8
+#Speeds assumed when not measured (README "PPO Training" and "Evaluation"): training with two runs at once,
+#evaluation on one server
 ASSUMED_TRAIN_RATE = 5.0  #battles/s per run
 ASSUMED_EVAL_RATE = 11.0  #battles/s per server
 COST_RATE = 1.0           #battles/s of eval_matrix's cost cell (one battle at a time)
@@ -800,9 +803,10 @@ class Overnight:
 
     def verify_not_ignored(self) -> list[str]:
         """Every file this job leaves under results/ that must be committed: not git-ignored, and no .pt files."""
-        roots = [self.runs_dir, self.eval_out, self.overnight]
+        #Not <overnight> or the evaluation's logs/ folder: local logs, git-ignored on purpose
+        roots = [self.runs_dir, self.eval_out]
         files = [p for root in roots if root.exists() for p in root.rglob("*") if p.is_file() and
-                 not p.name.endswith(".tmp")]
+                 not p.name.endswith(".tmp") and "logs" not in p.relative_to(root).parts[:-1]]
         if self.report.exists():
             files.append(self.report)
         problems = [f"{self.repo_path(p)} is a .pt file under results/" for p in files if p.suffix == ".pt"]
@@ -818,9 +822,10 @@ class Overnight:
         return problems
 
     def git_commands(self) -> list[str]:
-        """The commands that commit this night's results (no .pt files: none are under results/)."""
+        """The commands that commit this night's results (no .pt files: none are under results/, and no logs)."""
+        #The evaluation folder's logs/ is git-ignored, so adding the folder leaves it out
         add = [p for p, local in (("results/runs", self.runs_dir), (self.repo_path(self.eval_out), self.eval_out),
-                                  ("results/RESULTS.md", self.report), ("results/overnight", self.overnight))
+                                  ("results/RESULTS.md", self.report))
                if local.exists()]
         date = self.eval_out.name
         return ["git status --short results", f"git add {' '.join(add)}",
