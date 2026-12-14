@@ -246,8 +246,3 @@ pokemon-showdown/
 /results/overnight/
 /results/*/logs/
 /results/pokechamp/serve/*.log
-
-# Local notes for the slides and the report. They are also in .git/info/exclude, but
-# the !/results/** rule above outranks that file, so they need a rule here
-/results/SLIDES.md
-/results/SUMMARY_FOR_REPORT.md

@@ -45,9 +45,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--team", type=Path,
                         help="Showdown team file (default for gen9ou: teams/sample_gen9ou.txt)")
     parser.add_argument("--verbose", action="store_true",
-                        help="print every decision of the first battle")
+                        help="print every decision of the first battle (default: off)")
     parser.add_argument("--greedy", action="store_true",
-                        help="always pick the most likely legal action instead of sampling")
+                        help="always pick the most likely legal action instead of sampling (default: off)")
     parser.add_argument("--checkpoint", type=Path,
                         help="trained weights to play with, e.g. checkpoints/bc/base/best.pt (default: random)")
     parser.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto",

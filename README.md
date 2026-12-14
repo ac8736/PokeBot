@@ -278,7 +278,7 @@ it 2/59 | 256 battles 13094 dec | win heuristic 54% maxpower 88% random 100% bc 
 | --- | --- | --- |
 | Matrix | 400 (held-out: 25 per team pair) or 448 (train: 7 per pair) | Each agent vs each bot, team set and mode |
 | Elo | 208 (13 per held-out team pair) | Bot vs bot, and BC vs seed 0 of each recipe, sampled; agent-vs-bot Elo games come from the held-out matrix cells |
-| Cost | 64, one at a time | BC's ms per decision vs random on the CPU and on CUDA |
+| Cost | 64, one at a time | BC's ms per decision vs random, one cell per `--cost-devices` device (default `cpu`; we re-measured `cpu cuda` with `--cost-only`) |
 
 That is 130 cells and 52,816 battles for BC plus 9 runs, about 40 minutes on two servers. A cell that fails or runs over 60 minutes writes nothing and is retried on the next run, and finished cells are skipped, so rerunning the same command carries on.
 
