@@ -13,6 +13,7 @@
 | `pokebot/teams.py`         | `load_team()` for Showdown team files, and the default team per format                            |
 | `pokebot/player.py`        | `PokeBotPlayer`, a poke-env `Player` driven by the network, with verbose logs and decision timing |
 | `scripts/run_demo.py`      | The demo: PokeBot vs one of poke-env's bots, with a summary at the end                            |
+| `scripts/play_human.py`    | Play against PokeBot yourself: it waits for your challenge from the Showdown web client           |
 | `scripts/check_env.py`     | Checks the Python environment (package versions, GPU)                                             |
 | `scripts/smoke_test.py`    | One battle between two built-in poke-env bots, to check the server works                          |
 | `scripts/test_actions.py`  | Checks the action mask, action-to-order mapping and slot orders over 3 battles                    |
