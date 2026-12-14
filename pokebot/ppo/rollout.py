@@ -27,6 +27,8 @@ What gets recorded, per battle, as an ordered list of steps:
 import asyncio
 import time
 from collections import Counter
+from collections.abc import Callable, Coroutine
+from typing import Any
 
 import numpy as np
 import torch
@@ -79,7 +81,7 @@ class RolloutPlayer(PokeBotPlayer):
     #asking choose_move again, so the recorded step wouldn't be what was played
     DEFAULT_CHOICE_CHANCE = 0.0
 
-    def __init__(self, *args, reward_fn: RewardFn, gamma: float, opponent_name: str = "", **kwargs):
+    def __init__(self, *args: Any, reward_fn: RewardFn, gamma: float, opponent_name: str = "", **kwargs: Any):
         """
         Takes PokeBotPlayer's arguments (net, ...) plus the ones below; always samples.
 
@@ -190,7 +192,7 @@ class RolloutPlayer(PokeBotPlayer):
 
 
 #Rollouts
-async def _on_poke_loop(player: Player, coro):
+async def _on_poke_loop(player: Player, coro: Coroutine) -> Any:
     """Run *coro* on poke-env's own event loop, where the player's state lives."""
     return await handle_threaded_coroutines(coro, player.ps_client.loop)
 
@@ -222,7 +224,7 @@ async def abandon_unfinished(pairs: list[tuple["RolloutPlayer", Player]], grace_
         await _on_poke_loop(learner, learner.ps_client.send_message(f"/cancelchallenge {opponent.username}"))
 
     deadline = time.monotonic() + grace_s
-    def unfinished():
+    def unfinished() -> list[tuple[Player, str]]:
         """(player, battle tag) of every battle still running."""
         return [(p, tag) for pair in pairs for p in pair
                 for tag, b in list(p.battles.items()) if not b.finished]
@@ -243,7 +245,7 @@ async def abandon_unfinished(pairs: list[tuple["RolloutPlayer", Player]], grace_
 async def run_rollout(
     pairs: list[tuple["RolloutPlayer", Player, int]],
     timeout_s: float,
-    stop_check=None,
+    stop_check: Callable[[], bool] | None = None,
 ) -> bool:
     """
     Play every (learner, opponent, n_battles) at once, until all finish or *timeout_s* passes.

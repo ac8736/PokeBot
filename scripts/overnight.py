@@ -53,6 +53,7 @@ import tempfile
 import threading
 import time
 import traceback
+from collections.abc import Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -123,7 +124,7 @@ def hhmm(t: datetime) -> str:
     return t.strftime("%a %H:%M")
 
 
-def write_json(path: Path, data):
+def write_json(path: Path, data: dict):
     """Write *data* as JSON atomically (temp file, then rename)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -156,7 +157,7 @@ def kill_tree(proc: subprocess.Popen):
 
 
 @contextlib.contextmanager
-def temp_dir(prefix: str):
+def temp_dir(prefix: str) -> Iterator[Path]:
     """
     A temporary folder, removed afterwards with retries.
 
@@ -183,7 +184,7 @@ def new_group() -> dict:
 
 
 @contextlib.contextmanager
-def keep_awake():
+def keep_awake() -> Iterator[None]:
     """Keep Windows from sleeping while this runs (restored on exit); a no-op elsewhere."""
     if sys.platform != "win32":
         yield
@@ -434,7 +435,7 @@ def simulate(runs: list[dict], lanes: int, rate: float, start: datetime, launch_
 class Overnight:
     """One overnight job: paths, servers, phases, status and the final report."""
 
-    def __init__(self, args):
+    def __init__(self, args: argparse.Namespace):
         self.args = args
         self.quick = args.quick
         root = QUICK_ROOT if self.quick else PROJECT_ROOT

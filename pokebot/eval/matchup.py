@@ -12,6 +12,7 @@ import asyncio
 import itertools
 import logging
 from pathlib import Path
+from typing import Any
 
 from poke_env import (
     LocalhostServerConfiguration,
@@ -22,6 +23,7 @@ from poke_env import (
 )
 
 from poke_env.concurrency import handle_threaded_coroutines
+from poke_env.player import Player
 
 from pokebot.accounts import unique_account
 from pokebot.eval.pokechamp import wilson
@@ -68,7 +70,7 @@ class TeamRejectedWatcher(logging.Handler):
         #so set() gets handed back to our loop
         self.loop = asyncio.get_running_loop()
 
-    def emit(self, record):
+    def emit(self, record: logging.LogRecord):
         """Keep the reasons of a team rejection from poke-env's log records."""
         message = record.getMessage()
         if "Your team was rejected" in message:
@@ -78,7 +80,7 @@ class TeamRejectedWatcher(logging.Handler):
 
 
 #Battles
-async def play_battles(bot, opponent, n_battles: int, watcher: TeamRejectedWatcher):
+async def play_battles(bot: Player, opponent: Player, n_battles: int, watcher: TeamRejectedWatcher):
     """
     Play *n_battles* between *bot* and *opponent*.
 
@@ -101,7 +103,7 @@ async def play_battles(bot, opponent, n_battles: int, watcher: TeamRejectedWatch
     battles.result()  #re-raises anything the battles raised
 
 
-async def forfeit_unfinished(player, rival, grace_s: float = FORFEIT_GRACE_S):
+async def forfeit_unfinished(player: Player, rival: Player, grace_s: float = FORFEIT_GRACE_S):
     """Best effort: forfeit *player*'s unfinished battles and cancel its open challenge to *rival*."""
     loop = player.ps_client.loop
     try:
@@ -118,7 +120,8 @@ async def forfeit_unfinished(player, rival, grace_s: float = FORFEIT_GRACE_S):
         await asyncio.sleep(0.2)
 
 
-def make_player(side: PolicyValueNet | str | Path, greedy: bool, device: str, prefix: str, **common):
+def make_player(side: PolicyValueNet | str | Path, greedy: bool, device: str, prefix: str,
+                **common: Any) -> Player:
     """
     One player for a matchup.
 

@@ -41,6 +41,13 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+#PokéChamp's own modules, for the type hints only (they are imported where they are used)
+if TYPE_CHECKING:
+    from poke_env.environment.abstract_battle import AbstractBattle
+    from poke_env.player.battle_order import BattleOrder
+    from pokechamp.llm_player import LLMPlayer
 
 #Paths
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -119,7 +126,7 @@ class BattleStats:
 
 
 #PokéChamp
-def build_player(args):
+def build_player(args: argparse.Namespace) -> "LLMPlayer":
     """
     The PokéChamp player, built as local_1v1.py's get_llm_player builds it for
     name "pokechamp" in gen9ou offline, plus our server port and exact username.
@@ -163,7 +170,7 @@ class Instruments:
     without changing what it decides. stats is the current battle's BattleStats.
     """
 
-    def __init__(self, player, logger: logging.Logger):
+    def __init__(self, player: "LLMPlayer", logger: logging.Logger):
         import ollama
 
         self.player = player
@@ -185,7 +192,7 @@ class Instruments:
         self._handle_team_rejection = player.ps_client._handle_team_rejection
         player.ps_client._handle_team_rejection = self._flag_team_rejection
 
-    def _timed_chat(self, *args, **kwargs):
+    def _timed_chat(self, *args: Any, **kwargs: Any) -> Any:
         """Ollama's chat, timed; exceptions are recorded and passed on to PokéChamp's own handler."""
         start = time.perf_counter()
         try:
@@ -196,7 +203,7 @@ class Instruments:
         self.stats.call_ms.append((time.perf_counter() - start) * 1000)
         return response
 
-    def _get_llm_action_with_retries(self, *args, **kwargs):
+    def _get_llm_action_with_retries(self, *args: Any, **kwargs: Any) -> tuple:
         """
         PokéChamp's get_LLM_action, retried with backoff while it returns its
         error signature (empty output and empty raw message), which it gives for
@@ -219,7 +226,7 @@ class Instruments:
             self.logger.error("Ollama call failed after %d retries", len(OLLAMA_RETRY_DELAYS_S))
         return result
 
-    def _timed_choose_move(self, battle):
+    def _timed_choose_move(self, battle: "AbstractBattle") -> "BattleOrder | None":
         """PokéChamp's choose_move, timed; an exception is recorded and Showdown's default move is sent."""
         self._decision_calls = 0
         start = time.perf_counter()
@@ -250,7 +257,7 @@ class Instruments:
         return None
 
 
-def settings(player, args, pokechamp_commit: str) -> dict:
+def settings(player: "LLMPlayer", args: argparse.Namespace, pokechamp_commit: str) -> dict:
     """PokéChamp's settings as they are on the player now, for every output line."""
     llm = player.llm
     return {
@@ -279,8 +286,9 @@ def species_ids(team_text: str) -> set[str]:
     return {to_id_str(m.species or m.nickname) for m in Teambuilder.parse_showdown_team(team_text)}
 
 
-def battle_line(battle, team_path: Path, team_text: str, stats: BattleStats, instruments: Instruments,
-                player, args, pokechamp_commit: str) -> dict:
+def battle_line(battle: "AbstractBattle", team_path: Path, team_text: str, stats: BattleStats,
+                instruments: Instruments, player: "LLMPlayer", args: argparse.Namespace,
+                pokechamp_commit: str) -> dict:
     """The JSON line for one finished (or abandoned) battle, from PokéChamp's point of view."""
     problems = list(stats.problems)
     if stats.team_rejected:
@@ -340,7 +348,7 @@ def append_line(path: Path, record: dict):
         os.fsync(f.fileno())
 
 
-async def serve(args, logger: logging.Logger):
+async def serve(args: argparse.Namespace, logger: logging.Logger):
     """Accept --n challenges from --opponent, one at a time, logging each battle."""
     from poke_env.concurrency import handle_threaded_coroutines
     from poke_env.teambuilder import ConstantTeambuilder

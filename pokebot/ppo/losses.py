@@ -14,11 +14,15 @@ G_t - Phi(s_t)) fit, and all runs stay comparable.
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import torch
 
 from pokebot.model import PolicyValueNet
+
+if TYPE_CHECKING:
+    from pokebot.ppo.buffer import Buffer
 
 #Constants
 ADV_EPS = 1e-8  #added to the advantage std when normalizing
@@ -59,7 +63,7 @@ class PPOConfig:
     grad_clip: float = 0.5
 
 
-def batch_to_device(buf, idx: np.ndarray, device) -> dict[str, torch.Tensor]:
+def batch_to_device(buf: "Buffer", idx: np.ndarray, device: torch.device | str) -> dict[str, torch.Tensor]:
     """The rows *idx* of a Buffer as tensors on *device*."""
     t = lambda a: torch.as_tensor(a[idx], device=device)  # noqa: E731
     return {
@@ -126,7 +130,7 @@ def set_critic_only(net: PolicyValueNet, critic_only: bool):
 def ppo_update(
     net: PolicyValueNet,
     optimizer: torch.optim.Optimizer,
-    buf,
+    buf: "Buffer",
     cfg: PPOConfig,
     rng: np.random.Generator,
     critic_only: bool = False,

@@ -50,6 +50,7 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import TextIO
 
 #Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -119,7 +120,7 @@ def port_is_up(port: int) -> bool:
         return False
 
 
-def write_json(path: Path, data):
+def write_json(path: Path, data: dict):
     """Write *data* as JSON atomically (temp file, then rename), so a killed run leaves no half file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
@@ -347,7 +348,7 @@ async def run_worker(cells: list[dict], out: Path, port: int, concurrency: int, 
     return failed
 
 
-def worker_main(args):
+def worker_main(args: argparse.Namespace):
     """Entry point of one worker process (--worker-cells, --worker-port)."""
     import torch
     torch.set_num_threads(args.threads)
@@ -374,7 +375,7 @@ def resolve_cells(cells: list[dict], manifest: dict) -> list[dict]:
     return resolved
 
 
-def run_shards(shards: list[list[dict]], args, ports: list[int], cells_at_once: int) -> bool:
+def run_shards(shards: list[list[dict]], args: argparse.Namespace, ports: list[int], cells_at_once: int) -> bool:
     """
     One worker process per shard, on its own port; returns True if every worker succeeded.
 
@@ -400,7 +401,7 @@ def run_shards(shards: list[list[dict]], args, ports: list[int], cells_at_once: 
             log = (logs / f"worker-{port}.log").open("a", encoding="utf-8")
             log.write(f"--- {datetime.now().isoformat(timespec='seconds')}: {len(cells)} cells ---\n")
 
-            def pump(proc=proc, port=port, log=log):
+            def pump(proc: subprocess.Popen = proc, port: int = port, log: TextIO = log):
                 """Copy one worker's output to the shared queue and its log file."""
                 for line in proc.stdout:
                     lines.put((port, line.rstrip("\n")))
@@ -461,7 +462,7 @@ def check_ports(ports: list[int], quick: bool) -> str | None:
     return None
 
 
-def build_manifest(args) -> dict:
+def build_manifest(args: argparse.Namespace) -> dict:
     """Agents, team counts and battles per pair for this run (written to <out>/manifest.json)."""
     agents, skipped = discover_agents(args.checkpoints_dir, args.runs_dir)
     elo, elo_notes = elo_agents(agents)
@@ -481,7 +482,7 @@ def build_manifest(args) -> dict:
     }
 
 
-def play(args) -> bool:
+def play(args: argparse.Namespace) -> bool:
     """Play every pending cell (or only the cost cells with --cost-only); True if nothing failed."""
     manifest_path = args.out / "manifest.json"
     if args.cost_only:
@@ -674,6 +675,41 @@ def compute_elo(pairs: list[dict], quick: bool) -> dict:
     return {**fit, "ci95": bootstrap(tuples, reps), "reps": reps}
 
 
+def recipe_cells(manifest: dict, results: dict, recipe: str, bot: str, ts: str, mode: str) -> list[dict]:
+    """Saved matrix cells of every run of *recipe* against *bot* (only the runs that have one)."""
+    runs = [a["name"] for a in manifest["agents"] if a["recipe"] == recipe]
+    return [results[k] for k in (f"cells/{run}__{bot}__{ts}__{mode}" for run in runs) if k in results]
+
+
+def pooled_pairs(cells: list[dict]) -> dict[tuple[str, str], tuple[int, int]]:
+    """(our team, opponent team) -> wins and battles, summed over the per-pair counts of *cells*."""
+    pairs: dict[tuple[str, str], tuple[int, int]] = {}
+    for cell in cells:
+        for key, p in cell.get("pairs", {}).items():
+            ours, theirs = key.split(" vs ")
+            wins, battles = pairs.get((ours, theirs), (0, 0))
+            pairs[(ours, theirs)] = (wins + p["wins"], battles + p["battles"])
+    return pairs
+
+
+def pairs_rate(pairs: dict[tuple[str, str], tuple[int, int]], side: int | None = None,
+               team: str | None = None, keep: bool = True) -> float | None:
+    """
+    Win rate over the team pairs whose *side* (0: ours, 1: opponent's) is *team* (or isn't, if not *keep*).
+
+    With *side* None every pair counts. Returns None if no battles are left.
+    """
+    picked = [wb for key, wb in pairs.items() if side is None or (key[side] == team) == keep]
+    battles = sum(b for _, b in picked)
+    return sum(w for w, _ in picked) / battles if battles else None
+
+
+def leave_one_out(pairs: dict[tuple[str, str], tuple[int, int]], teams: list[str]) -> dict[str, float | None]:
+    """Win rate with one team left out, once as our team and once as the opponent's: "our <team>" / "their <team>"."""
+    return {f"{label} {team}": pairs_rate(pairs, side, team, keep=False)
+            for side, label in ((0, "our"), (1, "their")) for team in teams}
+
+
 def laptop_gpu(manifest: dict, cost: dict) -> str | None:
     """This laptop's GPU name: from the CUDA cost cell, else from the runs' training hardware."""
     cuda = cost.get("cuda")
@@ -739,7 +775,103 @@ def detail_table(manifest: dict, results: dict, ts: str, mode: str) -> list[str]
     return table(["Run", *(BOT_LABELS[b] for b in BOTS)], rows)
 
 
-def build_report(args, manifest: dict) -> tuple[str, dict, dict, list[str]]:
+def points(x: float) -> str:
+    """A difference of rates in percentage points with its sign, e.g. +14.0."""
+    return f"{100 * x:+.1f}"
+
+
+def gap_table(manifest: dict, results: dict) -> list[str]:
+    """Train vs held-out win rate of every recipe against each bot and mode, the gap and whether the CIs overlap."""
+    rows = []
+    for recipe, bot, mode in itertools.product(recipes_in_order(manifest), BOTS, MODES):
+        row = [SLIDE_RECIPES.get(recipe, recipe), BOT_LABELS[bot], mode]
+        counts = {ts: pooled(recipe_cells(manifest, results, recipe, bot, ts, mode)) for ts in ("train", "heldout")}
+        row += [run_text(*counts["train"]), run_text(*counts["heldout"])]
+        if all(n for _, n in counts.values()):
+            (tw, tn), (hw, hn) = counts["train"], counts["heldout"]
+            (tlo, thi), (hlo, hhi) = wilson(tw, tn), wilson(hw, hn)
+            row += [points(tw / tn - hw / hn), "yes" if tlo <= hhi and hlo <= thi else "no"]
+        else:
+            row += [MISSING, MISSING]
+        rows.append(row)
+    return table(["Agent", "Opponent", "Mode", "Train teams", "Held-out teams", "Gap (points)", "CIs overlap"], rows)
+
+
+def team_table(manifest: dict, results: dict, side: int) -> list[str]:
+    """Held-out win rate of every recipe by our team (*side* 0) or by the opponent's team (*side* 1)."""
+    teams = manifest["teams"]["heldout"]
+    rows = []
+    for recipe, bot, mode in itertools.product(recipes_in_order(manifest), BOTS, MODES):
+        pairs = pooled_pairs(recipe_cells(manifest, results, recipe, bot, "heldout", mode))
+        rates = [pairs_rate(pairs, side, team) for team in teams]
+        rows.append([SLIDE_RECIPES.get(recipe, recipe), BOT_LABELS[bot], mode,
+                     *(pct(r) if r is not None else MISSING for r in rates)])
+    return table(["Agent", "Opponent", "Mode", *teams], rows)
+
+
+def leave_one_out_table(manifest: dict, results: dict) -> list[str]:
+    """
+    Every comparison between two recipes, and whether leaving out any one held-out team changes its direction.
+
+    A team is left out once as our team and once as the opponent's team (each
+    time from both recipes' battles), seeds pooled. The direction counts as
+    changed if the difference has the other sign or is zero.
+    """
+    teams = manifest["teams"]["heldout"]
+    order = recipes_in_order(manifest)
+    rows = []
+    for (b, a), bot, mode in itertools.product(itertools.combinations(order, 2), BOTS, MODES):
+        label = f"{SLIDE_RECIPES.get(a, a)} vs {SLIDE_RECIPES.get(b, b)}"
+        pairs = {r: pooled_pairs(recipe_cells(manifest, results, r, bot, "heldout", mode)) for r in (a, b)}
+        full = {r: pairs_rate(pairs[r]) for r in (a, b)}
+        loo = {r: leave_one_out(pairs[r], teams) for r in (a, b)}
+        if None in full.values() or any(None in v.values() for v in loo.values()):
+            rows.append([label, BOT_LABELS[bot], mode, MISSING, MISSING, MISSING, MISSING, MISSING])
+            continue
+        diff = full[a] - full[b]
+        diffs = {k: loo[a][k] - loo[b][k] for k in loo[a]}
+        changed = [k for k, d in diffs.items() if d * diff <= 0]
+        if diff == 0:
+            verdict = "no direction (tied)"
+        else:
+            verdict = "kept" if not changed else "changes when leaving out " + ", ".join(changed)
+        rows.append([label, BOT_LABELS[bot], mode, points(diff),
+                     f"{pct(min(loo[a].values()))} - {pct(max(loo[a].values()))}",
+                     f"{pct(min(loo[b].values()))} - {pct(max(loo[b].values()))}",
+                     f"{points(min(diffs.values()))} to {points(max(diffs.values()))}", verdict])
+    return table(["A vs B", "Opponent", "Mode", "A - B (points)", "A, one team left out", "B, one team left out",
+                  "A - B, one team left out", "Direction"], rows)
+
+
+def generalization_section(manifest: dict, results: dict) -> list[str]:
+    """Section 7: train vs held-out gap, held-out win rate per team, leave-one-team-out robustness."""
+    seeds = max([sum(a["recipe"] == r for a in manifest["agents"]) for r in recipes_in_order(manifest)] or [1])
+    per_team = manifest["n_per_pair"]["heldout"] * manifest["n_teams"]["heldout"]
+    return ["## 7. Generalization", "",
+            "From the saved matrix cells only (no battles of its own). Recipes pool all their seeds' battles; "
+            "intervals are 95% Wilson on the pooled battles. The intervals treat every battle as independent, so "
+            "they capture battle-to-battle noise but not team-level variance.", "",
+            "### 7a. Train vs held-out teams", "",
+            "Gap = train win rate minus held-out win rate, in percentage points.", "",
+            *gap_table(manifest, results), "",
+            "### 7b. Held-out teams, by our team", "",
+            f"Win rate with each held-out team as ours, against all {manifest['n_teams']['heldout']} held-out "
+            f"teams ({per_team} battles per run and team, up to {per_team * seeds} for a recipe).", "",
+            *team_table(manifest, results, 0), "",
+            "### 7c. Held-out teams, by opponent team", "",
+            f"Win rate against each held-out team, with all {manifest['n_teams']['heldout']} held-out teams as "
+            f"ours (same battle counts as 7b).", "",
+            *team_table(manifest, results, 1), "",
+            "### 7d. Leave one team out", "",
+            "Every comparison between two recipes on held-out teams, redone with one team left out of both "
+            "recipes' battles: once as our team (\"our <team>\") and once as the opponent's (\"their <team>\"), "
+            f"{2 * manifest['n_teams']['heldout']} leave-outs in all. The A and B columns give the lowest and "
+            "highest of each recipe's leave-one-out win rates; \"Direction\" says whether A - B keeps its sign "
+            "in every leave-out (a difference of zero counts as a change).", "",
+            *leave_one_out_table(manifest, results), ""]
+
+
+def build_report(args: argparse.Namespace, manifest: dict) -> tuple[str, dict, dict, list[str]]:
     """RESULTS.md text, elo.json and cost.json contents, and the missing cell ids."""
     cells = plan_cells(manifest)
     results, missing = load_cells(args.out, cells)
@@ -907,6 +1039,9 @@ def build_report(args, manifest: dict) -> tuple[str, dict, dict, list[str]]:
     lines += [f"- {g}" for g in gaps] if gaps else ["Nothing missing."]
     lines.append("")
 
+    #7: generalization
+    lines += generalization_section(manifest, results)
+
     elo_json = {"method": "Bradley-Terry maximum likelihood (MM), ties = half a win each, "
                           f"{VIRTUAL_DRAWS:g} virtual draw per pair, anchor random = 1000, percentile bootstrap",
                 "ratings": elo["ratings"], "ci95": elo["ci95"], "games": elo["games"], "dropped": elo["dropped"],
@@ -917,7 +1052,7 @@ def build_report(args, manifest: dict) -> tuple[str, dict, dict, list[str]]:
     return "\n".join(lines), elo_json, cost_json, missing
 
 
-def report(args) -> list[str]:
+def report(args: argparse.Namespace) -> list[str]:
     """Rebuild --report, <out>/elo.json and <out>/cost.json; returns the missing cell ids."""
     manifest = read_json(args.out / "manifest.json")
     if manifest is None:

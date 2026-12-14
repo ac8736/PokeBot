@@ -9,8 +9,10 @@ models/bc/bc-best/best.pt that samples its moves.
 
 import random
 from pathlib import Path
+from typing import Any
 
 from poke_env import MaxBasePowerPlayer, RandomPlayer, SimpleHeuristicsPlayer
+from poke_env.player import Player
 from poke_env.teambuilder import Teambuilder
 
 from pokebot.model import PolicyValueNet
@@ -66,7 +68,7 @@ def split_battles(n: int, weights: list[float]) -> list[int]:
     return counts
 
 
-def make_opponent(name: str, bc_net: PolicyValueNet | None, **player_kwargs):
+def make_opponent(name: str, bc_net: PolicyValueNet | None, **player_kwargs: Any) -> Player:
     """
     A Player for opponent *name*. *bc_net* (on the CPU) is required for "bc".
 

@@ -25,7 +25,7 @@ without changing sparse runs.
 """
 
 import numpy as np
-from poke_env.battle import AbstractBattle
+from poke_env.battle import AbstractBattle, Pokemon
 
 #Constants
 TEAM_SIZE = 6
@@ -77,7 +77,7 @@ class SparseReward(RewardFn):
         return out
 
 
-def hp_fraction(mon) -> float:
+def hp_fraction(mon: Pokemon) -> float:
     """0 if fainted, 1 if its HP is unknown (e.g. only seen at team preview), else current / max in [0, 1]."""
     if mon.fainted:
         return 0.0
@@ -148,7 +148,7 @@ REWARDS: dict[str, type[RewardFn]] = {
 }
 
 
-def make_reward(name: str, **kwargs) -> RewardFn:
+def make_reward(name: str, **kwargs: float) -> RewardFn:
     """The reward function registered as *name*, built with *kwargs* (e.g. ShapedReward's coefficients)."""
     if name not in REWARDS:
         raise ValueError(f"unknown reward {name!r}; choose from {', '.join(REWARDS)}")

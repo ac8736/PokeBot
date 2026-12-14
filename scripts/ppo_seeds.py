@@ -37,6 +37,8 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 #Paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -62,7 +64,7 @@ SERVER_POLL_S = 5
 
 
 #Helpers
-def load_ppo_train():
+def load_ppo_train() -> ModuleType:
     """scripts/ppo_train.py as a module, for its parse_args() and portable()."""
     spec = importlib.util.spec_from_file_location("ppo_train", PPO_TRAIN)
     module = importlib.util.module_from_spec(spec)
@@ -162,7 +164,7 @@ class Status:
                                  "started": None, "ended": None} for r in runs}
         self.write()
 
-    def update(self, name: str, **fields):
+    def update(self, name: str, **fields: Any):
         """Change one run's state fields and rewrite the status file."""
         with self.lock:
             self.runs[name].update(fields)

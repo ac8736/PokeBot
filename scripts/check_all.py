@@ -71,7 +71,7 @@ HELDOUT_MIN_WINS = 12  #of 16 greedy battles against the random bot on the held-
 EVAL_FAKE_RUNS = ("fake-s0", "fake-s1")
 EVAL_MATRIX_CELLS = 36
 EVAL_ELO_CELLS = ("random__maxpower", "random__heuristic", "maxpower__heuristic", "bc__fake-s0")
-EVAL_SECTIONS = ("## 1.", "## 2a.", "## 2b.", "## 2c.", "## 3.", "## 4.", "## 5.", "## 6.")
+EVAL_SECTIONS = ("## 1.", "## 2a.", "## 2b.", "## 2c.", "## 3.", "## 4.", "## 5.", "## 6.", "## 7.")
 EVAL_QUICK_TIMEOUT_S = 2400
 
 #overnight_dry: an empty checkpoints folder (all 9 runs left), 5 battles/s per run, 2 servers, from 22:00
@@ -400,8 +400,25 @@ def check_eval_report_only(ctx: Context) -> str:
     attached = sorted(p["a"] for p in elo["pairs"] if p["b"] == "pokechamp")
     assert attached == ["bc[greedy]", "fake-s0[greedy]"], f"PokéChamp attached to {attached}"
     assert "pokechamp" in elo["ratings"], "PokéChamp has no Elo rating"
+    #Section 7, from the fixture's cells: 2 recipes (BC, fake) x 3 bots x 2 modes, one comparison
+    assert "## 7. Generalization" in text, "RESULTS.md lacks the generalization section"
+    general = text[text.index("## 7."):]
+    parts = [report_section(general, a, b) for a, b in (("### 7a.", "### 7b."), ("### 7b.", "### 7c."),
+                                                       ("### 7c.", "### 7d."))] + [general[general.index("### 7d."):]]
+    counts = [len(table_rows(p)) - 2 for p in parts]
+    assert counts == [12, 12, 12, 6], f"generalization rows {counts}, expected [12, 12, 12, 6]"
+    assert not [r for p in parts for r in table_rows(p) if any("missing" in c for c in r)], "section 7 has gaps"
+    cells = {ts: json.loads((out / "cells" / f"bc__heuristic__{ts}__greedy.json").read_text(encoding="utf-8"))
+             for ts in ("train", "heldout")}
+    rate = {ts: c["wins"] / c["battles"] for ts, c in cells.items()}
+    gap = 100 * (rate["train"] - rate["heldout"])
+    row = next(r for r in table_rows(parts[0]) if r[:3] == ["BC only", "Heuristic", "greedy"])
+    assert row[5] == f"{gap:+.1f}", f"BC heuristic greedy gap {row[5]}, expected {gap:+.1f}"
+    directions = [r[-1] for r in table_rows(parts[3])[2:]]
+    assert all(d == "kept" or d.startswith(("changes when leaving out ", "no direction")) for d in directions), \
+        f"leave-one-out directions {directions}"
     return (f"PokéChamp column: fake {slide['fake'][-1]}; Elo pokechamp {elo['ratings']['pokechamp']:.0f} "
-            f"(attached to {', '.join(attached)})")
+            f"(attached to {', '.join(attached)}); generalization section: {sum(counts)} rows, BC gap {row[5]}")
 
 
 def run_script(args: list[str], timeout_s: int) -> subprocess.CompletedProcess:
@@ -513,7 +530,7 @@ CHECKS = [
           function=check_pokechamp_loader),
     Check("eval_report_only", "offline",
           "eval_matrix.py --report-only on tests/fixtures/eval_matrix + the PokéChamp fixture: no battles, "
-          "PokéChamp column and Elo node (greedy)",
+          "PokéChamp column and Elo node (greedy), generalization section (gap, per team, leave one team out)",
           function=check_eval_report_only),
     Check("ppo_seeds_config", "offline",
           "ppo_seeds.py --check-only: a finished run with other --threads is skipped, another budget is refused",

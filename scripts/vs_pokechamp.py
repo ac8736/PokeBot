@@ -33,8 +33,10 @@ import json
 import os
 import sys
 import time
+from collections.abc import Coroutine, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import torch
 from poke_env import AccountConfiguration, LocalhostServerConfiguration, ServerConfiguration
@@ -69,7 +71,7 @@ ES_SYSTEM_REQUIRED = 0x00000001
 
 #Helpers
 @contextlib.contextmanager
-def keep_awake():
+def keep_awake() -> Iterator[None]:
     """Keep Windows from sleeping while the run goes (restored on exit); a no-op elsewhere. Same as ppo_train's."""
     if sys.platform != "win32":
         yield
@@ -158,12 +160,13 @@ def identify_team(species: set[str], teams: dict[str, set[str]]) -> str | None:
 
 
 #Battles
-async def on_poke_loop(player: PokeBotPlayer, coro):
+async def on_poke_loop(player: PokeBotPlayer, coro: Coroutine) -> Any:
     """Run *coro* on poke-env's own event loop (where the websocket lives) and wait for it."""
     return await asyncio.wrap_future(asyncio.run_coroutine_threadsafe(coro, player.ps_client.loop))
 
 
-async def play_one(player: PokeBotPlayer, args, our_path: Path, teams: dict[str, set[str]]) -> dict | None:
+async def play_one(player: PokeBotPlayer, args: argparse.Namespace, our_path: Path,
+                   teams: dict[str, set[str]]) -> dict | None:
     """
     Challenge PokéChamp once and see the battle through.
 
@@ -238,7 +241,7 @@ async def play_one(player: PokeBotPlayer, args, our_path: Path, teams: dict[str,
     }
 
 
-async def run(args):
+async def run(args: argparse.Namespace):
     """Play battles until --n lines exist or --until passes, never stopping on a bad battle."""
     heldout = team_set("heldout")
     teams = {team_name(p): {to_id_str(m.species or m.nickname) for m in Teambuilder.parse_showdown_team(load_team(p))}

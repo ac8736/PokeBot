@@ -48,7 +48,9 @@ import socket
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -175,7 +177,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 #Helpers
-def portable(value):
+def portable(value: Any) -> Any:
     """Paths inside the project are stored relative to it, so files carry no local paths."""
     if isinstance(value, Path):
         try:
@@ -218,7 +220,7 @@ def server_is_up(port: int) -> bool:
 
 
 @contextlib.contextmanager
-def keep_awake():
+def keep_awake() -> Iterator[None]:
     """Keep Windows from sleeping while the run goes (restored on exit); a no-op elsewhere."""
     if sys.platform != "win32":
         yield

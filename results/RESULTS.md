@@ -1,6 +1,6 @@
 # PokeBot results
 
-Generated 2026-12-14T13:08:28 by `scripts/eval_matrix.py` from `results/2026-12-13` (evaluation started 2026-12-13T16:35:15 at commit `4389107`; report at commit `4b8ebd4`).
+Generated 2026-12-14T16:17:42 by `scripts/eval_matrix.py` from `results/2026-12-13` (evaluation started 2026-12-13T16:35:15 at commit `4389107`; report at commit `1ce2a4e`).
 
 Teams: held-out = sun, hazard_stack, bulky_setup, sticky_webs; train = balance, bulky_offense, sample, weather_screens, hyper_offense, stall, sand, volt_turn. Battles per team pair: held-out 25, train 7, Elo 13, cost 4.
 
@@ -218,3 +218,143 @@ Held-out human decisions (`models/bc/bc-best/eval_test.json`, split `test`, 1,24
 | PokéChamp (wins + losses + ties) | 128 |
 
 - No PokéChamp games: bcppo-shaped-s0, bcppo-shaped-s1, bcppo-shaped-s2, bcppo-sparse-s1, bcppo-sparse-s2, scratch-sparse-s0, scratch-sparse-s1, scratch-sparse-s2
+
+## 7. Generalization
+
+From the saved matrix cells only (no battles of its own). Recipes pool all their seeds' battles; intervals are 95% Wilson on the pooled battles. The intervals treat every battle as independent, so they capture battle-to-battle noise but not team-level variance.
+
+### 7a. Train vs held-out teams
+
+Gap = train win rate minus held-out win rate, in percentage points.
+
+| Agent | Opponent | Mode | Train teams | Held-out teams | Gap (points) | CIs overlap |
+|---|---|---|---|---|---|---|
+| PPO from scratch | Random | greedy | 95.8% [94.5, 96.7], n=1344 | 91.8% [90.1, 93.2], n=1200 | +4.0 | no |
+| PPO from scratch | Random | sampled | 95.2% [94.0, 96.3], n=1344 | 94.8% [93.4, 95.9], n=1200 | +0.4 | yes |
+| PPO from scratch | Max base power | greedy | 68.8% [66.3, 71.2], n=1344 | 47.7% [44.9, 50.5], n=1200 | +21.2 | no |
+| PPO from scratch | Max base power | sampled | 56.8% [54.2, 59.5], n=1344 | 43.3% [40.6, 46.2], n=1200 | +13.5 | no |
+| PPO from scratch | Heuristic | greedy | 35.3% [32.8, 37.9], n=1344 | 17.8% [15.8, 20.1], n=1200 | +17.4 | no |
+| PPO from scratch | Heuristic | sampled | 26.7% [24.4, 29.1], n=1344 | 16.7% [14.7, 18.9], n=1200 | +10.0 | no |
+| BC only | Random | greedy | 99.8% [98.7, 100.0], n=448 | 99.8% [98.6, 100.0], n=400 | +0.0 | yes |
+| BC only | Random | sampled | 99.6% [98.4, 99.9], n=448 | 99.0% [97.5, 99.6], n=400 | +0.6 | yes |
+| BC only | Max base power | greedy | 96.7% [94.5, 98.0], n=448 | 93.2% [90.4, 95.3], n=400 | +3.4 | yes |
+| BC only | Max base power | sampled | 86.6% [83.1, 89.5], n=448 | 79.8% [75.5, 83.4], n=400 | +6.9 | yes |
+| BC only | Heuristic | greedy | 90.6% [87.6, 93.0], n=448 | 79.5% [75.3, 83.2], n=400 | +11.1 | no |
+| BC only | Heuristic | sampled | 60.3% [55.7, 64.7], n=448 | 52.2% [47.4, 57.1], n=400 | +8.0 | yes |
+| BC + PPO sparse | Random | greedy | 100.0% [99.7, 100.0], n=1344 | 99.8% [99.4, 100.0], n=1200 | +0.2 | yes |
+| BC + PPO sparse | Random | sampled | 99.9% [99.5, 100.0], n=1344 | 99.3% [98.7, 99.7], n=1200 | +0.5 | yes |
+| BC + PPO sparse | Max base power | greedy | 98.4% [97.6, 99.0], n=1344 | 95.2% [93.8, 96.2], n=1200 | +3.3 | no |
+| BC + PPO sparse | Max base power | sampled | 95.3% [94.0, 96.3], n=1344 | 90.5% [88.7, 92.0], n=1200 | +4.8 | no |
+| BC + PPO sparse | Heuristic | greedy | 95.2% [93.9, 96.2], n=1344 | 81.2% [78.9, 83.3], n=1200 | +14.0 | no |
+| BC + PPO sparse | Heuristic | sampled | 84.7% [82.7, 86.6], n=1344 | 67.1% [64.4, 69.7], n=1200 | +17.7 | no |
+| BC + PPO shaped | Random | greedy | 99.8% [99.3, 99.9], n=1344 | 99.8% [99.4, 100.0], n=1200 | -0.1 | yes |
+| BC + PPO shaped | Random | sampled | 99.9% [99.5, 100.0], n=1344 | 99.3% [98.7, 99.7], n=1200 | +0.5 | yes |
+| BC + PPO shaped | Max base power | greedy | 98.7% [97.9, 99.2], n=1344 | 94.8% [93.3, 95.9], n=1200 | +3.9 | no |
+| BC + PPO shaped | Max base power | sampled | 96.2% [95.0, 97.1], n=1344 | 92.1% [90.4, 93.5], n=1200 | +4.1 | no |
+| BC + PPO shaped | Heuristic | greedy | 95.2% [93.9, 96.2], n=1344 | 81.2% [78.9, 83.4], n=1200 | +13.9 | no |
+| BC + PPO shaped | Heuristic | sampled | 85.5% [83.5, 87.3], n=1344 | 69.7% [67.0, 72.2], n=1200 | +15.8 | no |
+
+### 7b. Held-out teams, by our team
+
+Win rate with each held-out team as ours, against all 4 held-out teams (100 battles per run and team, up to 300 for a recipe).
+
+| Agent | Opponent | Mode | sun | hazard_stack | bulky_setup | sticky_webs |
+|---|---|---|---|---|---|---|
+| PPO from scratch | Random | greedy | 92.0% | 91.7% | 94.7% | 88.7% |
+| PPO from scratch | Random | sampled | 93.3% | 96.0% | 96.3% | 93.7% |
+| PPO from scratch | Max base power | greedy | 48.3% | 41.3% | 64.7% | 36.3% |
+| PPO from scratch | Max base power | sampled | 41.0% | 36.3% | 60.7% | 35.3% |
+| PPO from scratch | Heuristic | greedy | 13.0% | 10.7% | 33.7% | 14.0% |
+| PPO from scratch | Heuristic | sampled | 16.0% | 11.0% | 27.0% | 12.7% |
+| BC only | Random | greedy | 99.0% | 100.0% | 100.0% | 100.0% |
+| BC only | Random | sampled | 98.0% | 100.0% | 99.0% | 99.0% |
+| BC only | Max base power | greedy | 87.0% | 90.0% | 100.0% | 96.0% |
+| BC only | Max base power | sampled | 75.0% | 74.0% | 91.0% | 79.0% |
+| BC only | Heuristic | greedy | 82.0% | 69.0% | 94.0% | 73.0% |
+| BC only | Heuristic | sampled | 45.0% | 55.0% | 71.0% | 38.0% |
+| BC + PPO sparse | Random | greedy | 100.0% | 100.0% | 100.0% | 99.3% |
+| BC + PPO sparse | Random | sampled | 98.7% | 99.3% | 100.0% | 99.3% |
+| BC + PPO sparse | Max base power | greedy | 93.0% | 93.3% | 99.3% | 95.0% |
+| BC + PPO sparse | Max base power | sampled | 87.0% | 84.7% | 98.0% | 92.3% |
+| BC + PPO sparse | Heuristic | greedy | 79.7% | 68.3% | 96.7% | 80.0% |
+| BC + PPO sparse | Heuristic | sampled | 64.3% | 53.0% | 89.7% | 61.3% |
+| BC + PPO shaped | Random | greedy | 99.3% | 100.0% | 100.0% | 100.0% |
+| BC + PPO shaped | Random | sampled | 97.7% | 99.7% | 100.0% | 100.0% |
+| BC + PPO shaped | Max base power | greedy | 90.7% | 91.7% | 99.7% | 97.0% |
+| BC + PPO shaped | Max base power | sampled | 89.0% | 92.7% | 98.7% | 88.0% |
+| BC + PPO shaped | Heuristic | greedy | 84.0% | 69.7% | 96.0% | 75.3% |
+| BC + PPO shaped | Heuristic | sampled | 68.3% | 57.3% | 92.0% | 61.0% |
+
+### 7c. Held-out teams, by opponent team
+
+Win rate against each held-out team, with all 4 held-out teams as ours (same battle counts as 7b).
+
+| Agent | Opponent | Mode | sun | hazard_stack | bulky_setup | sticky_webs |
+|---|---|---|---|---|---|---|
+| PPO from scratch | Random | greedy | 87.7% | 93.7% | 87.3% | 98.3% |
+| PPO from scratch | Random | sampled | 90.0% | 97.0% | 94.7% | 97.7% |
+| PPO from scratch | Max base power | greedy | 43.7% | 58.0% | 30.3% | 58.7% |
+| PPO from scratch | Max base power | sampled | 38.3% | 52.3% | 31.0% | 51.7% |
+| PPO from scratch | Heuristic | greedy | 14.7% | 30.0% | 7.7% | 19.0% |
+| PPO from scratch | Heuristic | sampled | 15.0% | 27.3% | 9.3% | 15.0% |
+| BC only | Random | greedy | 100.0% | 100.0% | 99.0% | 100.0% |
+| BC only | Random | sampled | 100.0% | 99.0% | 99.0% | 98.0% |
+| BC only | Max base power | greedy | 96.0% | 99.0% | 92.0% | 86.0% |
+| BC only | Max base power | sampled | 78.0% | 89.0% | 75.0% | 77.0% |
+| BC only | Heuristic | greedy | 81.0% | 88.0% | 77.0% | 72.0% |
+| BC only | Heuristic | sampled | 61.0% | 50.0% | 47.0% | 51.0% |
+| BC + PPO sparse | Random | greedy | 100.0% | 100.0% | 99.3% | 100.0% |
+| BC + PPO sparse | Random | sampled | 99.0% | 99.7% | 98.7% | 100.0% |
+| BC + PPO sparse | Max base power | greedy | 90.7% | 98.7% | 98.7% | 92.7% |
+| BC + PPO sparse | Max base power | sampled | 88.7% | 96.3% | 86.7% | 90.3% |
+| BC + PPO sparse | Heuristic | greedy | 82.0% | 89.0% | 77.7% | 76.0% |
+| BC + PPO sparse | Heuristic | sampled | 70.3% | 73.3% | 62.3% | 62.3% |
+| BC + PPO shaped | Random | greedy | 100.0% | 100.0% | 99.7% | 99.7% |
+| BC + PPO shaped | Random | sampled | 99.7% | 99.0% | 99.7% | 99.0% |
+| BC + PPO shaped | Max base power | greedy | 93.0% | 98.7% | 97.0% | 90.3% |
+| BC + PPO shaped | Max base power | sampled | 89.0% | 95.0% | 94.3% | 90.0% |
+| BC + PPO shaped | Heuristic | greedy | 84.0% | 84.7% | 78.7% | 77.7% |
+| BC + PPO shaped | Heuristic | sampled | 74.3% | 74.3% | 67.3% | 62.7% |
+
+### 7d. Leave one team out
+
+Every comparison between two recipes on held-out teams, redone with one team left out of both recipes' battles: once as our team ("our <team>") and once as the opponent's ("their <team>"), 8 leave-outs in all. The A and B columns give the lowest and highest of each recipe's leave-one-out win rates; "Direction" says whether A - B keeps its sign in every leave-out (a difference of zero counts as a change).
+
+| A vs B | Opponent | Mode | A - B (points) | A, one team left out | B, one team left out | A - B, one team left out | Direction |
+|---|---|---|---|---|---|---|---|
+| BC only vs PPO from scratch | Random | greedy | +8.0 | 99.7% - 100.0% | 89.6% - 93.2% | +6.6 to +10.1 | kept |
+| BC only vs PPO from scratch | Random | sampled | +4.2 | 98.7% - 99.3% | 93.9% - 96.4% | +2.2 to +5.4 | kept |
+| BC only vs PPO from scratch | Max base power | greedy | +45.6 | 91.0% - 95.7% | 42.0% - 53.4% | +40.2 to +51.7 | kept |
+| BC only vs PPO from scratch | Max base power | sampled | +36.4 | 76.0% - 81.7% | 37.6% - 47.4% | +33.9 to +40.1 | kept |
+| BC only vs PPO from scratch | Heuristic | greedy | +61.7 | 74.7% - 83.0% | 12.6% - 21.2% | +59.1 to +64.6 | kept |
+| BC only vs PPO from scratch | Heuristic | sampled | +35.6 | 46.0% - 57.0% | 13.1% - 19.1% | +32.1 to +39.9 | kept |
+| BC + PPO sparse vs PPO from scratch | Random | greedy | +8.1 | 99.8% - 100.0% | 89.6% - 93.2% | +6.7 to +10.2 | kept |
+| BC + PPO sparse vs PPO from scratch | Random | sampled | +4.5 | 99.1% - 99.6% | 93.9% - 96.4% | +3.0 to +5.2 | kept |
+| BC + PPO sparse vs PPO from scratch | Max base power | greedy | +47.5 | 93.8% - 96.7% | 42.0% - 53.4% | +40.6 to +52.0 | kept |
+| BC + PPO sparse vs PPO from scratch | Max base power | sampled | +47.2 | 88.0% - 92.4% | 37.6% - 47.4% | +43.9 to +50.4 | kept |
+| BC + PPO sparse vs PPO from scratch | Heuristic | greedy | +63.3 | 76.0% - 85.4% | 12.6% - 21.2% | +61.1 to +65.4 | kept |
+| BC + PPO sparse vs PPO from scratch | Heuristic | sampled | +50.4 | 59.6% - 71.8% | 13.1% - 19.1% | +46.3 to +53.2 | kept |
+| BC + PPO shaped vs PPO from scratch | Random | greedy | +8.1 | 99.8% - 100.0% | 89.6% - 93.2% | +6.7 to +10.3 | kept |
+| BC + PPO shaped vs PPO from scratch | Random | sampled | +4.5 | 99.1% - 99.9% | 93.9% - 96.4% | +2.8 to +5.6 | kept |
+| BC + PPO shaped vs PPO from scratch | Max base power | greedy | +47.1 | 93.1% - 96.2% | 42.0% - 53.4% | +40.6 to +52.2 | kept |
+| BC + PPO shaped vs PPO from scratch | Max base power | sampled | +48.7 | 89.9% - 93.4% | 37.6% - 47.4% | +43.9 to +52.3 | kept |
+| BC + PPO shaped vs PPO from scratch | Heuristic | greedy | +63.4 | 76.3% - 85.1% | 12.6% - 21.2% | +60.9 to +66.3 | kept |
+| BC + PPO shaped vs PPO from scratch | Heuristic | sampled | +53.0 | 62.2% - 73.8% | 13.1% - 19.1% | +49.0 to +55.2 | kept |
+| BC + PPO sparse vs BC only | Random | greedy | +0.1 | 99.8% - 100.0% | 99.7% - 100.0% | -0.2 to +0.3 | changes when leaving out our sun, their bulky_setup |
+| BC + PPO sparse vs BC only | Random | sampled | +0.3 | 99.1% - 99.6% | 98.7% - 99.3% | -0.2 to +0.8 | changes when leaving out their sticky_webs |
+| BC + PPO sparse vs BC only | Max base power | greedy | +1.9 | 93.8% - 96.7% | 91.0% - 95.7% | +0.3 to +4.3 | kept |
+| BC + PPO sparse vs BC only | Max base power | sampled | +10.8 | 88.0% - 92.4% | 76.0% - 81.7% | +9.9 to +12.0 | kept |
+| BC + PPO sparse vs BC only | Heuristic | greedy | +1.7 | 76.0% - 85.4% | 74.7% - 83.0% | -0.1 to +3.0 | changes when leaving out our sticky_webs |
+| BC + PPO sparse vs BC only | Heuristic | sampled | +14.8 | 59.6% - 71.8% | 46.0% - 57.0% | +12.0 to +20.4 | kept |
+| BC + PPO shaped vs BC only | Random | greedy | +0.1 | 99.8% - 100.0% | 99.7% - 100.0% | -0.1 to +0.2 | changes when leaving out our sun, their bulky_setup |
+| BC + PPO shaped vs BC only | Random | sampled | +0.3 | 99.1% - 99.9% | 98.7% - 99.3% | +0.1 to +0.6 | kept |
+| BC + PPO shaped vs BC only | Max base power | greedy | +1.5 | 93.1% - 96.2% | 91.0% - 95.7% | +0.3 to +3.0 | kept |
+| BC + PPO shaped vs BC only | Max base power | sampled | +12.3 | 89.9% - 93.4% | 76.0% - 81.7% | +10.0 to +14.4 | kept |
+| BC + PPO shaped vs BC only | Heuristic | greedy | +1.7 | 76.3% - 85.1% | 74.7% - 83.0% | +0.4 to +3.4 | kept |
+| BC + PPO shaped vs BC only | Heuristic | sampled | +17.4 | 62.2% - 73.8% | 46.0% - 57.0% | +15.1 to +22.4 | kept |
+| BC + PPO shaped vs BC + PPO sparse | Random | greedy | +0.0 | 99.8% - 100.0% | 99.8% - 100.0% | -0.2 to +0.2 | no direction (tied) |
+| BC + PPO shaped vs BC + PPO sparse | Random | sampled | +0.0 | 99.1% - 99.9% | 99.1% - 99.6% | -0.3 to +0.3 | no direction (tied) |
+| BC + PPO shaped vs BC + PPO sparse | Max base power | greedy | -0.4 | 93.1% - 96.2% | 93.8% - 96.7% | -1.3 to +0.2 | changes when leaving out our sun, our hazard_stack, their bulky_setup, their sticky_webs |
+| BC + PPO shaped vs BC + PPO sparse | Max base power | sampled | +1.6 | 89.9% - 93.4% | 88.0% - 92.4% | -0.6 to +3.6 | changes when leaving out our hazard_stack, their bulky_setup |
+| BC + PPO shaped vs BC + PPO sparse | Heuristic | greedy | +0.1 | 76.3% - 85.1% | 76.0% - 85.4% | -1.3 to +1.7 | changes when leaving out our sun, our hazard_stack, their sun, their bulky_setup, their sticky_webs |
+| BC + PPO shaped vs BC + PPO sparse | Heuristic | sampled | +2.6 | 62.2% - 73.8% | 59.6% - 71.8% | +1.8 to +3.6 | kept |

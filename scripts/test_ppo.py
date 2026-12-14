@@ -205,7 +205,7 @@ def test_rqid_dedupe():
                                        gamma=0.99, opponent_name="fake")
         battle = SimpleNamespace(battle_tag="battle-1", turn=5, won=None, last_request={})
 
-        def decide(rqid, legal, default=False, update=False):
+        def decide(rqid: int, legal: list[int], default: bool = False, update: bool = False) -> list[dict]:
             """Decide once on the fake battle with this request id and legal actions; returns its pending steps."""
             mask = np.zeros(NUM_ACTIONS, dtype=bool)
             mask[legal] = True
@@ -294,7 +294,7 @@ def test_resume_state():
     assert ppo_train.kl_coef_at(0, args) == 0.1 and abs(ppo_train.kl_coef_at(500, args) - 0.06) < 1e-12
     assert abs(ppo_train.kl_coef_at(1000, args) - 0.02) < 1e-12
 
-    def fresh():
+    def fresh() -> tuple[PolicyValueNet, torch.optim.Optimizer, np.random.Generator, dict[str, RandomTeamBuilder]]:
         """A seeded network, optimizer, numpy RNG and team builders, the same every call."""
         torch.manual_seed(3)
         net = PolicyValueNet()
@@ -317,7 +317,7 @@ def test_resume_state():
         path = Path(tmp) / "last.pt"
         ppo_train.save_run_state(path, net, opt, progress, ppo_train.rng_states(np_rng, builders), {"x": 1}, False)
 
-        def draws():
+        def draws() -> tuple:
             """The next value of every RNG a resumed run must restore."""
             return (random.random(), np.random.random(), torch.rand(1).item(), np_rng.random(),
                     builders["ours"].yield_team(), builders["theirs"].yield_team())
@@ -351,9 +351,9 @@ def test_opponents():
     print("  opponents: ok")
 
 
-def fake_battle(ours: list[tuple[float | None, bool]], theirs: list[tuple[float | None, bool]]):
+def fake_battle(ours: list[tuple[float | None, bool]], theirs: list[tuple[float | None, bool]]) -> SimpleNamespace:
     """A battle-like object with teams of (hp fraction or None for unknown, fainted) Pokémon."""
-    def mons(side):
+    def mons(side: list[tuple[float | None, bool]]) -> dict[str, SimpleNamespace]:
         """Fake team of one side from (HP fraction, fainted) pairs."""
         return {f"p{i}": SimpleNamespace(current_hp=None if hp is None else round(hp * 100),
                                          max_hp=None if hp is None else 100, fainted=fnt)
@@ -463,7 +463,7 @@ def log_rows(run_dir: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def check_finished(run_dir: Path, iterations: int):
+def check_finished(run_dir: Path, iterations: int) -> list[dict]:
     """config.json says finished, log has *iterations* rows numbered 0.., best.pt loads."""
     assert json.loads((run_dir / "config.json").read_text())["finished"] is True
     rows = log_rows(run_dir)

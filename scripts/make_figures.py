@@ -35,6 +35,7 @@ import matplotlib
 matplotlib.use("Agg")  #files only, no window
 
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.axes import Axes  # noqa: E402
 import numpy as np  # noqa: E402
 
 #Paths
@@ -138,13 +139,13 @@ def ci_err(stats: list[tuple]) -> np.ndarray:
     return np.clip(np.array([[s[0] - s[1] for s in stats], [s[2] - s[0] for s in stats]]) * 100, 0, None)
 
 
-def band_plot(ax, battles: np.ndarray, values: np.ndarray, color: str, label: str, scale: float = 100.0):
+def band_plot(ax: Axes, battles: np.ndarray, values: np.ndarray, color: str, label: str, scale: float = 100.0):
     """Mean across seeds as a line, min-max across seeds as a light band."""
     ax.fill_between(battles, values.min(0) * scale, values.max(0) * scale, color=color, alpha=0.18, linewidth=0)
     ax.plot(battles, values.mean(0) * scale, color=color, label=label)
 
 
-def end_label(ax, x: float, y: float, text: str, color: str):
+def end_label(ax: Axes, x: float, y: float, text: str, color: str):
     """A direct label just right of a line's last point, with a dot in the line's colour."""
     ax.plot([x], [y], "o", color=color, markersize=5)
     ax.annotate(text, (x, y), xytext=(6, 0), textcoords="offset points", va="center", color=TEXT, fontsize=9)
