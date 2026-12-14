@@ -81,7 +81,8 @@ OVERNIGHT_EVAL_CELLS, OVERNIGHT_EVAL_BATTLES = 130, 52_816  #BC + 9 runs, as REA
 PPO_SEEDS_RUN = "bcppo-sparse-s0"
 
 #figures: what scripts/make_figures.py draws (keep in sync with its FIGURES)
-FIGURE_NAMES = ("training_heuristic", "heldout_greedy", "elo", "kl_to_bc", "sparse_vs_shaped", "cost", "generalization")
+FIGURE_NAMES = ("training_heuristic", "heldout_greedy", "heldout_sampled", "elo", "kl_to_bc", "sparse_vs_shaped",
+                "cost", "generalization")
 
 #Per-port Showdown logs (scripts/start_server.ps1 and .sh): the env var they set, and the marker of
 #the line they add to config/config.js
@@ -539,7 +540,7 @@ CHECKS = [
           "overnight.py --dry-run --calibration-rate 5: plan.json for 9 runs fits 07:00, leaves runs out at 01:00",
           function=check_overnight_dry),
     Check("figures", "offline",
-          "scripts/make_figures.py: the 7 report figures redraw from the committed results (into a temp folder)",
+          "scripts/make_figures.py: the 8 report figures redraw from the committed results (into a temp folder)",
           command=lambda ctx: ["scripts/make_figures.py", "--out", str(ctx.tmp / "figures")],
           verify=verify_figures, timeout_s=300),
     Check("smoke", "server", "scripts/smoke_test.py: one random battle finishes",

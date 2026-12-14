@@ -420,7 +420,7 @@ The dataset checks (`replay`, `labels`) only run when `data/raw/gen9ou/` exists.
 | `eval_report_only` | `eval_matrix.py --report-only` on a saved quick evaluation: no battles, PokéChamp merged in |
 | `ppo_seeds_config` | `ppo_seeds.py --check-only` skips a finished run and refuses one with another budget |
 | `overnight_dry` | `overnight.py --dry-run`: a plan for 9 runs that fits 07:00 and leaves runs out at 01:00 |
-| `figures` | `make_figures.py` redraws all 7 figures from the committed results |
+| `figures` | `make_figures.py` redraws all 8 figures from the committed results |
 | `bc_strength`, `heldout_smoke` | BC wins at least 12 of 16 greedy battles vs the heuristic bot, and vs random on the held-out teams |
 | `ppo_smoke`, `ppo_shaped_smoke` | Short live PPO runs (`test_ppo.py --online`, `--shaped`) |
 | `eval_quick` | `eval_matrix.py --quick` with BC and two fake runs: every cell played, RESULTS.md filled |

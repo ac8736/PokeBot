@@ -4,10 +4,11 @@ The report's figures: PNGs in results/figures/, drawn only from committed result
 Reads results/runs/<run>/log.csv (training curves), the evaluation folder's
 cells/, elo.json and cost/ (eval_matrix.py's output), and results/pokechamp/
 (PokéChamp's JSONL). It plays nothing and needs no server, so the figures can be
-redrawn on any clone. Seven figures:
+redrawn on any clone. Eight figures:
 
     training_heuristic.png   win rate vs the heuristic bot during training, per recipe
     heldout_greedy.png       final held-out greedy win rates per recipe vs each bot, 95% CIs
+    heldout_sampled.png      the same in sampled play (RESULTS.md section 2a)
     elo.png                  Elo with 95% CIs, PokéChamp included
     kl_to_bc.png             KL from the BC policy during training (BC + PPO recipes)
     sparse_vs_shaped.png     sparse vs shaped reward: training win rates per opponent
@@ -63,7 +64,8 @@ BOTS = {"random": "Random", "maxpower": "Max base power", "heuristic": "Heuristi
 MODES = ("greedy", "sampled")
 SEEDS = (0, 1, 2)
 SMOOTH = 5  #iterations in the training curves' moving average
-FIGURES = ("training_heuristic", "heldout_greedy", "elo", "kl_to_bc", "sparse_vs_shaped", "cost", "generalization")
+FIGURES = ("training_heuristic", "heldout_greedy", "heldout_sampled", "elo", "kl_to_bc", "sparse_vs_shaped",
+           "cost", "generalization")
 
 #Text and axes stay grey; colour only marks identity
 TEXT, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
@@ -168,13 +170,23 @@ def fig_training_heuristic(eval_out: Path, out: Path):
     plt.close(fig)
 
 
-def fig_heldout_greedy(eval_out: Path, out: Path):
-    """(b) Final held-out greedy win rate per recipe vs each bot, with pooled Wilson 95% CIs."""
+def heldout_bars(eval_out: Path, out: Path, mode: str):
+    """Final held-out win rate per recipe vs each bot in one play mode, with pooled Wilson 95% CIs.
+
+    Parameters
+    ----------
+    eval_out : Path
+        Evaluation folder from eval_matrix.py.
+    out : Path
+        Folder for the PNG; the file is heldout_<mode>.png.
+    mode : str
+        "greedy" or "sampled".
+    """
     fig, ax = plt.subplots(figsize=(8, 4.2))
     width = 0.2
     x = np.arange(len(BOTS))
     for i, (recipe, (name, color)) in enumerate(RECIPES.items()):
-        stats = [pooled(eval_out, recipe, bot, "heldout", "greedy") for bot in BOTS]
+        stats = [pooled(eval_out, recipe, bot, "heldout", mode) for bot in BOTS]
         rates = np.array([s[0] for s in stats]) * 100
         err = ci_err(stats)
         pos = x + (i - 1.5) * width
@@ -186,11 +198,21 @@ def fig_heldout_greedy(eval_out: Path, out: Path):
     ax.set_xticks(x, list(BOTS.values()))
     ax.set_ylabel("Win rate (%)")
     ax.set_ylim(0, 105)
-    ax.set_title("Held-out teams, greedy: win rate vs each bot (95% CI; PPO recipes pool 3 seeds, n=1200; "
+    ax.set_title(f"Held-out teams, {mode}: win rate vs each bot (95% CI; PPO recipes pool 3 seeds, n=1200; "
                  "BC n=400)", loc="left", fontsize=10)
     ax.legend(ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.1))
-    fig.savefig(out / "heldout_greedy.png")
+    fig.savefig(out / f"heldout_{mode}.png")
     plt.close(fig)
+
+
+def fig_heldout_greedy(eval_out: Path, out: Path):
+    """(b) Final held-out greedy win rate per recipe vs each bot, with pooled Wilson 95% CIs."""
+    heldout_bars(eval_out, out, "greedy")
+
+
+def fig_heldout_sampled(eval_out: Path, out: Path):
+    """Final held-out sampled win rate per recipe vs each bot (RESULTS.md section 2a), with pooled Wilson 95% CIs."""
+    heldout_bars(eval_out, out, "sampled")
 
 
 def agent_color(agent: str) -> str:
@@ -346,7 +368,8 @@ def parse_args() -> argparse.Namespace:
 def main():
     args = parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    drawers = {"training_heuristic": fig_training_heuristic, "heldout_greedy": fig_heldout_greedy, "elo": fig_elo,
+    drawers = {"training_heuristic": fig_training_heuristic, "heldout_greedy": fig_heldout_greedy,
+               "heldout_sampled": fig_heldout_sampled, "elo": fig_elo,
                "kl_to_bc": fig_kl_to_bc, "sparse_vs_shaped": fig_sparse_vs_shaped, "cost": fig_cost,
                "generalization": fig_generalization}
     for name in FIGURES:
