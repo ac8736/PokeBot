@@ -1,0 +1,114 @@
+2026-12-13 14:21:09,639 INFO logged in as PChamp-3d8d on localhost:8002
+2026-12-13 14:21:09,644 INFO battle 1/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 14:33:55,767 INFO battle-gen9ou-1: loss in 17 turns, ok, 5.5 LLM calls/decision, 34277.6 ms/decision (mean)
+2026-12-13 14:33:55,772 INFO battle 2/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 14:41:36,754 INFO battle-gen9ou-2: loss in 14 turns, ok, 5.3 LLM calls/decision, 22962.5 ms/decision (mean)
+2026-12-13 14:41:36,760 INFO battle 3/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 14:57:06,153 INFO battle-gen9ou-3: loss in 25 turns, ok, 5.7 LLM calls/decision, 30931.5 ms/decision (mean)
+2026-12-13 14:57:06,158 INFO battle 4/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 15:03:30,745 INFO battle-gen9ou-4: loss in 10 turns, ok, 5.7 LLM calls/decision, 25512.1 ms/decision (mean)
+2026-12-13 15:03:30,752 INFO battle 5/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 15:14:22,493 INFO battle-gen9ou-5: loss in 18 turns, ok, 5.8 LLM calls/decision, 28279.3 ms/decision (mean)
+2026-12-13 15:14:22,498 INFO battle 6/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 15:28:24,984 INFO battle-gen9ou-6: loss in 22 turns, ok, 5.6 LLM calls/decision, 29007.5 ms/decision (mean)
+2026-12-13 15:28:24,989 INFO battle 7/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 15:36:36,345 INFO battle-gen9ou-7: loss in 17 turns, ok, 5.3 LLM calls/decision, 22271.5 ms/decision (mean)
+2026-12-13 15:36:36,351 INFO battle 8/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 15:50:46,881 INFO battle-gen9ou-8: loss in 23 turns, ok, 5.6 LLM calls/decision, 30319.3 ms/decision (mean)
+2026-12-13 15:50:46,887 INFO battle 9/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 16:01:37,001 INFO battle-gen9ou-9: loss in 19 turns, ok, 5.5 LLM calls/decision, 27033.1 ms/decision (mean)
+2026-12-13 16:01:37,007 INFO battle 10/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 16:19:41,424 INFO battle-gen9ou-10: loss in 24 turns, ok, 6.3 LLM calls/decision, 37327.3 ms/decision (mean)
+2026-12-13 16:19:41,430 INFO battle 11/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 16:35:22,265 INFO battle-gen9ou-11: loss in 26 turns, ok, 6.2 LLM calls/decision, 30298.8 ms/decision (mean)
+2026-12-13 16:35:22,270 INFO battle 12/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 16:45:40,016 INFO battle-gen9ou-12: win in 18 turns, ok, 6.3 LLM calls/decision, 29355.6 ms/decision (mean)
+2026-12-13 16:45:40,021 INFO battle 13/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-13 17:00:12,677 INFO battle-gen9ou-13: loss in 26 turns, ok, 6.0 LLM calls/decision, 28084.3 ms/decision (mean)
+2026-12-13 17:00:12,677 INFO battle 14/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-13 17:09:56,538 INFO battle-gen9ou-14: win in 17 turns, ok, 6.2 LLM calls/decision, 29130.3 ms/decision (mean)
+2026-12-13 17:09:56,545 INFO battle 15/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-13 17:21:00,616 INFO battle-gen9ou-15: loss in 20 turns, ok, 5.6 LLM calls/decision, 26523.8 ms/decision (mean)
+2026-12-13 17:21:00,636 INFO battle 16/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-13 17:27:58,041 INFO battle-gen9ou-16: loss in 12 turns, ok, 5.5 LLM calls/decision, 24505.6 ms/decision (mean)
+2026-12-13 17:27:58,062 INFO battle 17/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 17:39:58,812 INFO battle-gen9ou-17: loss in 19 turns, ok, 5.8 LLM calls/decision, 29981.7 ms/decision (mean)
+2026-12-13 17:39:58,812 INFO battle 18/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 17:54:17,651 INFO battle-gen9ou-18: loss in 21 turns, ok, 5.6 LLM calls/decision, 32982.0 ms/decision (mean)
+2026-12-13 17:54:17,651 INFO battle 19/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 18:18:36,706 INFO battle-gen9ou-19: loss in 48 turns, ok, 5.2 LLM calls/decision, 27489.4 ms/decision (mean)
+2026-12-13 18:18:36,706 INFO battle 20/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 18:25:12,506 INFO battle-gen9ou-20: loss in 11 turns, ok, 5.6 LLM calls/decision, 24660.6 ms/decision (mean)
+2026-12-13 18:25:12,506 INFO battle 21/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 18:41:16,002 INFO battle-gen9ou-21: loss in 30 turns, ok, 5.3 LLM calls/decision, 27457.0 ms/decision (mean)
+2026-12-13 18:41:16,008 INFO battle 22/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 18:57:08,749 INFO battle-gen9ou-22: loss in 25 turns, ok, 6.0 LLM calls/decision, 30688.5 ms/decision (mean)
+2026-12-13 18:57:08,763 INFO battle 23/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 19:09:25,883 INFO battle-gen9ou-23: loss in 27 turns, ok, 4.8 LLM calls/decision, 22999.3 ms/decision (mean)
+2026-12-13 19:09:25,883 INFO battle 24/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 19:20:09,383 INFO battle-gen9ou-24: loss in 19 turns, ok, 5.2 LLM calls/decision, 26757.4 ms/decision (mean)
+2026-12-13 19:20:09,388 INFO battle 25/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 19:28:54,241 INFO battle-gen9ou-25: loss in 15 turns, ok, 5.5 LLM calls/decision, 26178.8 ms/decision (mean)
+2026-12-13 19:28:54,247 INFO battle 26/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 19:41:24,366 INFO battle-gen9ou-26: loss in 20 turns, ok, 5.8 LLM calls/decision, 29963.7 ms/decision (mean)
+2026-12-13 19:41:24,369 INFO battle 27/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 20:04:53,507 INFO battle-gen9ou-27: loss in 46 turns, ok, 5.7 LLM calls/decision, 27588.1 ms/decision (mean)
+2026-12-13 20:04:53,510 INFO battle 28/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 20:12:17,209 INFO battle-gen9ou-28: loss in 10 turns, ok, 5.9 LLM calls/decision, 29492.2 ms/decision (mean)
+2026-12-13 20:12:17,214 INFO battle 29/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-13 20:23:59,730 INFO battle-gen9ou-29: loss in 19 turns, ok, 5.8 LLM calls/decision, 29227.3 ms/decision (mean)
+2026-12-13 20:23:59,737 INFO battle 30/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-13 20:33:39,500 INFO battle-gen9ou-30: loss in 18 turns, ok, 5.4 LLM calls/decision, 25134.6 ms/decision (mean)
+2026-12-13 20:33:39,500 INFO battle 31/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-13 20:41:30,317 INFO battle-gen9ou-31: loss in 12 turns, ok, 5.6 LLM calls/decision, 26011.2 ms/decision (mean)
+2026-12-13 20:41:30,323 INFO battle 32/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-13 20:51:26,596 INFO battle-gen9ou-32: loss in 15 turns, ok, 5.7 LLM calls/decision, 29764.6 ms/decision (mean)
+2026-12-13 20:51:26,602 INFO battle 33/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 21:03:18,307 INFO battle-gen9ou-33: loss in 24 turns, ok, 4.8 LLM calls/decision, 24492.2 ms/decision (mean)
+2026-12-13 21:03:18,307 INFO battle 34/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 21:15:15,683 INFO battle-gen9ou-34: loss in 19 turns, ok, 5.8 LLM calls/decision, 29844.2 ms/decision (mean)
+2026-12-13 21:15:15,688 INFO battle 35/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 21:32:51,610 INFO battle-gen9ou-35: loss in 28 turns, ok, 6.0 LLM calls/decision, 31948.6 ms/decision (mean)
+2026-12-13 21:32:51,616 INFO battle 36/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-13 21:42:02,821 INFO battle-gen9ou-36: loss in 17 turns, ok, 5.8 LLM calls/decision, 25007.8 ms/decision (mean)
+2026-12-13 21:42:02,827 INFO battle 37/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 21:52:53,737 INFO battle-gen9ou-37: loss in 22 turns, ok, 5.2 LLM calls/decision, 24046.7 ms/decision (mean)
+2026-12-13 21:52:53,742 INFO battle 38/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 22:17:25,864 INFO battle-gen9ou-38: loss in 40 turns, ok, 5.9 LLM calls/decision, 31947.9 ms/decision (mean)
+2026-12-13 22:17:25,870 INFO battle 39/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 22:26:14,750 INFO battle-gen9ou-39: loss in 18 turns, ok, 4.8 LLM calls/decision, 22930.5 ms/decision (mean)
+2026-12-13 22:26:14,756 INFO battle 40/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-13 22:33:58,054 INFO battle-gen9ou-40: loss in 13 turns, ok, 5.8 LLM calls/decision, 25654.4 ms/decision (mean)
+2026-12-13 22:33:58,058 INFO battle 41/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 22:45:35,262 INFO battle-gen9ou-41: loss in 16 turns, ok, 6.1 LLM calls/decision, 33114.7 ms/decision (mean)
+2026-12-13 22:45:35,267 INFO battle 42/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 22:57:50,527 INFO battle-gen9ou-42: loss in 20 turns, ok, 5.7 LLM calls/decision, 29373.5 ms/decision (mean)
+2026-12-13 22:57:50,533 INFO battle 43/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 23:18:06,857 INFO battle-gen9ou-43: loss in 43 turns, ok, 5.7 LLM calls/decision, 25293.4 ms/decision (mean)
+2026-12-13 23:18:06,862 INFO battle 44/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
+2026-12-13 23:29:21,394 INFO battle-gen9ou-44: loss in 17 turns, ok, 6.0 LLM calls/decision, 30596.2 ms/decision (mean)
+2026-12-13 23:29:21,400 INFO battle 45/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-13 23:40:07,872 INFO battle-gen9ou-45: loss in 16 turns, ok, 5.7 LLM calls/decision, 30722.8 ms/decision (mean)
+2026-12-13 23:40:07,876 INFO battle 46/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-13 23:52:22,289 INFO battle-gen9ou-46: loss in 19 turns, ok, 6.1 LLM calls/decision, 30529.9 ms/decision (mean)
+2026-12-13 23:52:22,294 INFO battle 47/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-14 00:05:51,379 INFO battle-gen9ou-47: win in 25 turns, ok, 5.7 LLM calls/decision, 27844.1 ms/decision (mean)
+2026-12-14 00:05:51,385 INFO battle 48/100: waiting for PokeBot-3d8d's challenge, team sticky_webs_gen9ou.txt
+2026-12-14 00:14:18,199 INFO battle-gen9ou-48: loss in 15 turns, ok, 5.7 LLM calls/decision, 25251.6 ms/decision (mean)
+2026-12-14 00:14:18,205 INFO battle 49/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-14 00:39:55,280 INFO battle-gen9ou-49: loss in 48 turns, ok, 5.5 LLM calls/decision, 28954.2 ms/decision (mean)
+2026-12-14 00:39:55,285 INFO battle 50/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-14 00:51:55,800 INFO battle-gen9ou-50: loss in 19 turns, ok, 5.2 LLM calls/decision, 29955.9 ms/decision (mean)
+2026-12-14 00:51:55,805 INFO battle 51/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-14 01:11:15,702 INFO battle-gen9ou-51: loss in 29 turns, ok, 6.2 LLM calls/decision, 34057.9 ms/decision (mean)
+2026-12-14 01:11:15,707 INFO battle 52/100: waiting for PokeBot-3d8d's challenge, team sun_gen9ou.txt
+2026-12-14 01:20:06,767 INFO battle-gen9ou-52: loss in 14 turns, ok, 5.6 LLM calls/decision, 27875.7 ms/decision (mean)
+2026-12-14 01:20:06,773 INFO battle 53/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-14 01:32:05,949 INFO battle-gen9ou-53: loss in 20 turns, ok, 5.9 LLM calls/decision, 27608.5 ms/decision (mean)
+2026-12-14 01:32:05,955 INFO battle 54/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-14 01:50:25,299 INFO battle-gen9ou-54: loss in 31 turns, ok, 5.5 LLM calls/decision, 28874.5 ms/decision (mean)
+2026-12-14 01:50:25,304 INFO battle 55/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-14 02:03:33,708 INFO battle-gen9ou-55: loss in 22 turns, ok, 5.2 LLM calls/decision, 29145.2 ms/decision (mean)
+2026-12-14 02:03:33,713 INFO battle 56/100: waiting for PokeBot-3d8d's challenge, team hazard_stack_gen9ou.txt
+2026-12-14 02:13:44,692 INFO battle-gen9ou-56: loss in 18 turns, ok, 5.6 LLM calls/decision, 25405.5 ms/decision (mean)
+2026-12-14 02:13:44,698 INFO battle 57/100: waiting for PokeBot-3d8d's challenge, team bulky_setup_gen9ou.txt
