@@ -80,10 +80,11 @@ def server_is_up(port: int) -> bool:
 
 
 def stamp() -> str:
+    """The time of day, for prefixing output lines."""
     return datetime.now().strftime("%H:%M:%S")
 
 
-def train_args(recipe: str, seed: int, args) -> list[str]:
+def train_args(recipe: str, seed: int, args: argparse.Namespace) -> list[str]:
     """ppo_train.py flags of one run, without --port (and without --resume)."""
     flags = {**RECIPES, **EXTRA_RECIPES}[recipe]
     return ["--run", f"{recipe}-s{seed}", *flags, "--seed", str(seed),
@@ -114,7 +115,7 @@ def battles_done(run_dir: Path) -> int:
 
 
 #Planning
-def plan_runs(args) -> tuple[list[dict], list[str]]:
+def plan_runs(args: argparse.Namespace) -> tuple[list[dict], list[str]]:
     """
     Every run in seed-major order with its state, and the config mismatches found.
 
@@ -162,11 +163,13 @@ class Status:
         self.write()
 
     def update(self, name: str, **fields):
+        """Change one run's state fields and rewrite the status file."""
         with self.lock:
             self.runs[name].update(fields)
             self.write()
 
     def write(self):
+        """Write every run's state to the status file atomically (nothing without --status-json)."""
         if self.path is None:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -186,7 +189,7 @@ def wait_for_server(port: int, minutes: float) -> bool:
     return True
 
 
-def run_once(run: dict, port: int, args) -> int:
+def run_once(run: dict, port: int, args: argparse.Namespace) -> int:
     """One ppo_train.py attempt on *port*, its output prefixed and copied to <out>/<run>/console.log."""
     command = [sys.executable, str(PPO_TRAIN), *run["argv"], "--port", str(port), "--resume"]
     print(f"{stamp()} [{port} {run['name']}] $ {' '.join(command[1:])}", flush=True)
@@ -205,7 +208,7 @@ def run_once(run: dict, port: int, args) -> int:
         return proc.wait()
 
 
-def worker(port: int, jobs: queue.Queue, status: Status, args, deadline: datetime | None):
+def worker(port: int, jobs: queue.Queue, status: Status, args: argparse.Namespace, deadline: datetime | None):
     """Take runs from *jobs* until it's empty, each on *port*, retrying failures with --resume."""
     while True:
         try:

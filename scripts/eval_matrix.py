@@ -401,6 +401,7 @@ def run_shards(shards: list[list[dict]], args, ports: list[int], cells_at_once: 
             log.write(f"--- {datetime.now().isoformat(timespec='seconds')}: {len(cells)} cells ---\n")
 
             def pump(proc=proc, port=port, log=log):
+                """Copy one worker's output to the shared queue and its log file."""
                 for line in proc.stdout:
                     lines.put((port, line.rstrip("\n")))
                     log.write(line)
@@ -535,10 +536,12 @@ def mean_std(values: list[float]) -> tuple[float, float | None]:
 
 
 def pct(x: float) -> str:
+    """A rate as a percentage with one decimal, e.g. 81.2%."""
     return f"{100 * x:.1f}%"
 
 
 def ci_text(lo: float, hi: float) -> str:
+    """An interval in percentage points, e.g. [78.9, 83.3]."""
     return f"[{100 * lo:.1f}, {100 * hi:.1f}]"
 
 

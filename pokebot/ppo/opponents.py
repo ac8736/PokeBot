@@ -94,4 +94,5 @@ class RandomTeamBuilder(Teambuilder):
         return cls(team_set(name), seed)
 
     def yield_team(self) -> str:
+        """A random team from the list, packed for Showdown (poke-env calls this for every battle)."""
         return self.rng.choice(self.packed)

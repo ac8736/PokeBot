@@ -119,6 +119,7 @@ def portable(path: Path) -> str:
 
 
 def hhmm(t: datetime) -> str:
+    """A time as weekday and clock, e.g. Mon 07:00."""
     return t.strftime("%a %H:%M")
 
 
@@ -281,6 +282,7 @@ class ServerManager:
         self.procs[port] = proc
 
         def pump():
+            """Copy the server's console to its log file and watch for the listening line."""
             for line in proc.stdout:
                 log_file.write(line)
                 log_file.flush()
@@ -338,6 +340,7 @@ class ServerManager:
                         self.log(f"Restarting server {port} failed: {e}; trying again in {MONITOR_EVERY_S} s")
 
     def describe(self) -> str:
+        """One line for status.txt: each server up, DOWN or stopped, with its restart count."""
         parts = []
         for port in self.ports:
             proc = self.procs.get(port)
@@ -639,6 +642,7 @@ class Overnight:
         }
 
     def print_plan(self, plan: dict):
+        """Log the plan: calibration, runs left, cells left, expected finish and what may be left out."""
         cal = plan["calibration"]
         lines = [f"Plan ({portable(self.overnight / 'plan.json')}):",
                  "  Speed: training " + (f"{cal['train_battles_per_s_per_run']:.2f} battles/s per run "
@@ -731,11 +735,13 @@ class Overnight:
         os.replace(tmp, path)
 
     def status_loop(self):
+        """Rewrite status.txt every STATUS_EVERY_S seconds until stopped."""
         while not self.status_stop.wait(STATUS_EVERY_S):
             with contextlib.suppress(Exception):
                 self.write_status()
 
     def set_phase(self, phase: str):
+        """Enter a new phase, logged and shown in status.txt."""
         self.phase = phase
         self.log(f"=== {phase} ===")
         with contextlib.suppress(Exception):
@@ -851,6 +857,7 @@ class Overnight:
 
     #Entry
     def run(self) -> int:
+        """The whole night, from checks to results; returns the exit code."""
         args = self.args
         now = parse_now(args.now) if args.now else datetime.now()
         until = parse_clock(args.until, now)

@@ -71,6 +71,7 @@ class SparseReward(RewardFn):
     name = "sparse"
 
     def rewards(self, aux: np.ndarray, outcome: float, gamma: float) -> np.ndarray:
+        """One reward per step: 0 everywhere except *outcome* on the last step."""
         out = np.zeros(len(aux), dtype=np.float32)
         out[-1] = outcome
         return out

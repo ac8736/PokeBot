@@ -223,6 +223,7 @@ async def abandon_unfinished(pairs: list[tuple["RolloutPlayer", Player]], grace_
 
     deadline = time.monotonic() + grace_s
     def unfinished():
+        """(player, battle tag) of every battle still running."""
         return [(p, tag) for pair in pairs for p in pair
                 for tag, b in list(p.battles.items()) if not b.finished]
     while unfinished() and time.monotonic() < deadline:

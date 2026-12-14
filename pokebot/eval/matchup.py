@@ -69,6 +69,7 @@ class TeamRejectedWatcher(logging.Handler):
         self.loop = asyncio.get_running_loop()
 
     def emit(self, record):
+        """Keep the reasons of a team rejection from poke-env's log records."""
         message = record.getMessage()
         if "Your team was rejected" in message:
             #Showdown separates popup lines with "||"

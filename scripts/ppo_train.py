@@ -91,7 +91,7 @@ ES_SYSTEM_REQUIRED = 0x00000001
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the flags and fill in the defaults that depend on --init."""
     p = argparse.ArgumentParser(description="PPO fine-tuning of PokeBot against an opponent pool.")
-    p.add_argument("--run", required=True, help="run name, <recipe>-s<seed>, e.g. bcppo-sparse-s0 (output: <out>/<run>)")
+    p.add_argument("--run", required=True, help="run name, <recipe>-s<seed>, e.g. bcppo-sparse-s0; output goes to <out>/<run> (required)")
     p.add_argument("--init", type=Path,
                    help="start from these weights, e.g. models/bc/bc-best/best.pt (default: none, from scratch)")
     p.add_argument("--reward", choices=list(REWARDS), default="sparse", help="reward function (default: sparse)")
@@ -232,7 +232,7 @@ def keep_awake():
         kernel32.SetThreadExecutionState(ES_CONTINUOUS)
 
 
-def kl_coef_at(battles_done: int, args) -> float:
+def kl_coef_at(battles_done: int, args: argparse.Namespace) -> float:
     """KL coefficient, decayed linearly from --kl-coef to --kl-coef-final over the budget."""
     frac = min(1.0, battles_done / args.budget_battles)
     return args.kl_coef + (args.kl_coef_final - args.kl_coef) * frac
@@ -327,7 +327,7 @@ def read_finished(run_dir: Path) -> bool:
 
 
 #Training
-def train(args) -> int:
+def train(args: argparse.Namespace) -> int:
     """Run (or resume) one PPO run. Returns the exit code."""
     run_dir = args.out / args.run
     if read_finished(run_dir):

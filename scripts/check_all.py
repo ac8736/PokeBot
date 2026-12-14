@@ -644,7 +644,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--cpu-only", action="store_true",
                         help="hide the GPU from every check (CUDA_VISIBLE_DEVICES=-1), e.g. while PokéChamp uses it; "
                              "the cuda parts then report skipped (default: off)")
-    parser.add_argument("--list", action="store_true", help="list the checks and exit")
+    parser.add_argument("--list", action="store_true", help="list the checks and exit (default: off)")
     args = parser.parse_args()
 
     names = [c.name for c in CHECKS]

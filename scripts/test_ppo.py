@@ -206,6 +206,7 @@ def test_rqid_dedupe():
         battle = SimpleNamespace(battle_tag="battle-1", turn=5, won=None, last_request={})
 
         def decide(rqid, legal, default=False, update=False):
+            """Decide once on the fake battle with this request id and legal actions; returns its pending steps."""
             mask = np.zeros(NUM_ACTIONS, dtype=bool)
             mask[legal] = True
             state["mask"], state["default"] = mask, default
@@ -294,6 +295,7 @@ def test_resume_state():
     assert abs(ppo_train.kl_coef_at(1000, args) - 0.02) < 1e-12
 
     def fresh():
+        """A seeded network, optimizer, numpy RNG and team builders, the same every call."""
         torch.manual_seed(3)
         net = PolicyValueNet()
         opt = torch.optim.AdamW(net.parameters(), lr=1e-4)
@@ -316,6 +318,7 @@ def test_resume_state():
         ppo_train.save_run_state(path, net, opt, progress, ppo_train.rng_states(np_rng, builders), {"x": 1}, False)
 
         def draws():
+            """The next value of every RNG a resumed run must restore."""
             return (random.random(), np.random.random(), torch.rand(1).item(), np_rng.random(),
                     builders["ours"].yield_team(), builders["theirs"].yield_team())
         expected = draws()
@@ -351,6 +354,7 @@ def test_opponents():
 def fake_battle(ours: list[tuple[float | None, bool]], theirs: list[tuple[float | None, bool]]):
     """A battle-like object with teams of (hp fraction or None for unknown, fainted) Pokémon."""
     def mons(side):
+        """Fake team of one side from (HP fraction, fainted) pairs."""
         return {f"p{i}": SimpleNamespace(current_hp=None if hp is None else round(hp * 100),
                                          max_hp=None if hp is None else 100, fainted=fnt)
                 for i, (hp, fnt) in enumerate(side)}
@@ -454,6 +458,7 @@ def train(out: Path, run: str, *extra: str, env: dict | None = None) -> subproce
 
 
 def log_rows(run_dir: Path) -> list[dict]:
+    """The rows of a run's log.csv."""
     with open(run_dir / "log.csv", newline="") as f:
         return list(csv.DictReader(f))
 

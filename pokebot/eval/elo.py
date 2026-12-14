@@ -25,6 +25,7 @@ def _components(agents: list[str], pairs: list[tuple]) -> dict[str, int]:
     """Connected component number of every agent, over pairs with at least one battle."""
     parent = {a: a for a in agents}
     def find(a):
+        """Root of *a*'s component (union-find with path halving)."""
         while parent[a] != a:
             parent[a] = parent[parent[a]]
             a = parent[a]
