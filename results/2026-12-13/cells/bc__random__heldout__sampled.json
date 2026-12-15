@@ -1,0 +1,99 @@
+{
+ "id": "cells/bc__random__heldout__sampled",
+ "kind": "matrix",
+ "agent": "bc",
+ "opponent": "random",
+ "team_set": "heldout",
+ "mode": "sampled",
+ "n_per_pair": 25,
+ "agent_checkpoint": "models/bc/bc-best/best.pt",
+ "wins": 396,
+ "battles": 400,
+ "ties": 0,
+ "win_rate": 0.99,
+ "ci95": [
+  0.9745730330055918,
+  0.9961045792067212
+ ],
+ "avg_turns": 32.9225,
+ "ms_per_decision": 1.7374739487509756,
+ "by_bot_team": {
+  "sun": 0.98,
+  "hazard_stack": 1.0,
+  "bulky_setup": 0.99,
+  "sticky_webs": 0.99
+ },
+ "pairs": {
+  "sun vs sun": {
+   "wins": 25,
+   "battles": 25
+  },
+  "sun vs hazard_stack": {
+   "wins": 25,
+   "battles": 25
+  },
+  "sun vs bulky_setup": {
+   "wins": 24,
+   "battles": 25
+  },
+  "sun vs sticky_webs": {
+   "wins": 24,
+   "battles": 25
+  },
+  "hazard_stack vs sun": {
+   "wins": 25,
+   "battles": 25
+  },
+  "hazard_stack vs hazard_stack": {
+   "wins": 25,
+   "battles": 25
+  },
+  "hazard_stack vs bulky_setup": {
+   "wins": 25,
+   "battles": 25
+  },
+  "hazard_stack vs sticky_webs": {
+   "wins": 25,
+   "battles": 25
+  },
+  "bulky_setup vs sun": {
+   "wins": 25,
+   "battles": 25
+  },
+  "bulky_setup vs hazard_stack": {
+   "wins": 24,
+   "battles": 25
+  },
+  "bulky_setup vs bulky_setup": {
+   "wins": 25,
+   "battles": 25
+  },
+  "bulky_setup vs sticky_webs": {
+   "wins": 25,
+   "battles": 25
+  },
+  "sticky_webs vs sun": {
+   "wins": 25,
+   "battles": 25
+  },
+  "sticky_webs vs hazard_stack": {
+   "wins": 25,
+   "battles": 25
+  },
+  "sticky_webs vs bulky_setup": {
+   "wins": 25,
+   "battles": 25
+  },
+  "sticky_webs vs sticky_webs": {
+   "wins": 24,
+   "battles": 25
+  }
+ },
+ "losses": 4,
+ "decisions": 14364,
+ "ms_per_decision_warm": 1.737282406172004,
+ "seconds": 62.3,
+ "port": 8004,
+ "git_commit": "4389107",
+ "timestamp": "2026-12-13T16:57:00"
+}

@@ -1,0 +1,61 @@
+Glimmora @ Focus Sash
+Ability: Toxic Debris
+Tera Type: Grass
+Timid Nature
+EVs: 4 Def / 252 SpA / 252 Spe
+IVs: 0 Atk
+- Stealth Rock
+- Mortal Spin
+- Power Gem
+- Earth Power
+
+Kyurem @ Loaded Dice
+Ability: Pressure
+Tera Type: Steel
+Jolly Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Dragon Dance
+- Icicle Spear
+- Scale Shot
+- Iron Head
+
+Cinderace @ Heavy-Duty Boots
+Ability: Libero
+Tera Type: Fire
+Jolly Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Pyro Ball
+- U-turn
+- Court Change
+- Sucker Punch
+
+Meowscarada @ Choice Band
+Ability: Protean
+Tera Type: Grass
+Jolly Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Flower Trick
+- Knock Off
+- Triple Axel
+- U-turn
+
+Iron Crown @ Booster Energy
+Ability: Quark Drive
+Tera Type: Fighting
+Timid Nature
+EVs: 4 Def / 252 SpA / 252 Spe
+IVs: 20 Atk
+- Calm Mind
+- Tachyon Cutter
+- Psyshock
+- Focus Blast
+
+Iron Valiant @ Booster Energy
+Ability: Quark Drive
+Tera Type: Dark
+Jolly Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Swords Dance
+- Spirit Break
+- Close Combat
+- Knock Off

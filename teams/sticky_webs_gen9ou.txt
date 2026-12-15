@@ -1,0 +1,61 @@
+Ribombee @ Focus Sash
+Ability: Shield Dust
+Tera Type: Ghost
+Timid Nature
+EVs: 4 HP / 252 SpA / 252 Spe
+IVs: 0 Atk
+- Sticky Web
+- Stun Spore
+- Moonblast
+- U-turn
+
+Ceruledge @ Life Orb
+Ability: Weak Armor
+Tera Type: Fire
+Adamant Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Swords Dance
+- Bitter Blade
+- Poltergeist
+- Shadow Sneak
+
+Iron Boulder @ Booster Energy
+Ability: Quark Drive
+Tera Type: Fighting
+Jolly Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Swords Dance
+- Mighty Cleave
+- Close Combat
+- Zen Headbutt
+
+Weavile @ Heavy-Duty Boots
+Ability: Pressure
+Tera Type: Ice
+Jolly Nature
+EVs: 252 Atk / 4 SpD / 252 Spe
+- Swords Dance
+- Triple Axel
+- Knock Off
+- Ice Shard
+
+Kommo-o @ Throat Spray
+Ability: Bulletproof
+Tera Type: Steel
+Timid Nature
+EVs: 4 HP / 252 SpA / 252 Spe
+IVs: 0 Atk
+- Clangorous Soul
+- Clanging Scales
+- Aura Sphere
+- Flamethrower
+
+Tinkaton @ Air Balloon
+Ability: Mold Breaker
+Tera Type: Water
+Jolly Nature
+EVs: 252 HP / 4 Atk / 252 Spe
+- Gigaton Hammer
+- Knock Off
+- Stealth Rock
+- Encore

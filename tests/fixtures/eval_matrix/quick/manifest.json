@@ -1,0 +1,106 @@
+{
+ "created": "2026-12-13T13:26:37",
+ "git_commit": "cbd12e4",
+ "quick": true,
+ "checkpoints_dir": "tmp/ck",
+ "agents": [
+  {
+   "name": "bc",
+   "recipe": "bc",
+   "seed": null,
+   "checkpoint": "models/bc/bc-best/best.pt",
+   "params": 2831508,
+   "training": null
+  },
+  {
+   "name": "fake-s0",
+   "recipe": "fake",
+   "seed": 0,
+   "checkpoint": "tmp/ck/fake-s0/best.pt",
+   "params": 2831508,
+   "training": {
+    "hours": 0.02,
+    "battles": 512,
+    "device": "cpu",
+    "hardware": {
+     "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+     "cpu_count": 16,
+     "platform": "Windows-11-10.0.26200-SP0",
+     "torch": "2.15.0+cu132",
+     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+    },
+    "budget_battles": 15000,
+    "threads": 4,
+    "source": "tmp/ck/fake-s0"
+   }
+  },
+  {
+   "name": "fake-s1",
+   "recipe": "fake",
+   "seed": 1,
+   "checkpoint": "tmp/ck/fake-s1/best.pt",
+   "params": 2831508,
+   "training": {
+    "hours": 0.02,
+    "battles": 512,
+    "device": "cpu",
+    "hardware": {
+     "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+     "cpu_count": 16,
+     "platform": "Windows-11-10.0.26200-SP0",
+     "torch": "2.15.0+cu132",
+     "gpu": "NVIDIA GeForce RTX 5060 Laptop GPU"
+    },
+    "budget_battles": 15000,
+    "threads": 4,
+    "source": "tmp/ck/fake-s1"
+   }
+  }
+ ],
+ "skipped_runs": [],
+ "elo_agents": [
+  "bc",
+  "fake-s0"
+ ],
+ "elo_notes": [],
+ "n_teams": {
+  "heldout": 4,
+  "train": 8
+ },
+ "teams": {
+  "heldout": [
+   "sun",
+   "hazard_stack",
+   "bulky_setup",
+   "sticky_webs"
+  ],
+  "train": [
+   "balance",
+   "bulky_offense",
+   "sample",
+   "weather_screens",
+   "hyper_offense",
+   "stall",
+   "sand",
+   "volt_turn"
+  ]
+ },
+ "n_per_pair": {
+  "heldout": 1,
+  "train": 1,
+  "elo": 1,
+  "cost": 1
+ },
+ "eval_hardware": {
+  "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+  "cpu_count": 16,
+  "platform": "Windows-11-10.0.26200-SP0"
+ },
+ "settings": {
+  "concurrency": 8,
+  "threads": 2,
+  "cell_timeout_min": 60,
+  "parallel": 1,
+  "base_port": 8000
+ }
+}

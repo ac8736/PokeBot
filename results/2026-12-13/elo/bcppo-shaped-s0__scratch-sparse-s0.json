@@ -1,0 +1,100 @@
+{
+ "id": "elo/bcppo-shaped-s0__scratch-sparse-s0",
+ "kind": "elo",
+ "agent": "bcppo-shaped-s0",
+ "opponent": "scratch-sparse-s0",
+ "team_set": "heldout",
+ "mode": "sampled",
+ "n_per_pair": 13,
+ "agent_checkpoint": "checkpoints/ppo/bcppo-shaped-s0/best.pt",
+ "opponent_checkpoint": "checkpoints/ppo/scratch-sparse-s0/best.pt",
+ "wins": 183,
+ "battles": 208,
+ "ties": 0,
+ "win_rate": 0.8798076923076923,
+ "ci95": [
+  0.8285910276818661,
+  0.9172492605334798
+ ],
+ "avg_turns": 26.533653846153847,
+ "ms_per_decision": 1.3013156669907213,
+ "by_bot_team": {
+  "sun": 0.9230769230769231,
+  "hazard_stack": 0.8461538461538461,
+  "bulky_setup": 1.0,
+  "sticky_webs": 0.75
+ },
+ "pairs": {
+  "sun vs sun": {
+   "wins": 12,
+   "battles": 13
+  },
+  "sun vs hazard_stack": {
+   "wins": 13,
+   "battles": 13
+  },
+  "sun vs bulky_setup": {
+   "wins": 13,
+   "battles": 13
+  },
+  "sun vs sticky_webs": {
+   "wins": 10,
+   "battles": 13
+  },
+  "hazard_stack vs sun": {
+   "wins": 11,
+   "battles": 13
+  },
+  "hazard_stack vs hazard_stack": {
+   "wins": 9,
+   "battles": 13
+  },
+  "hazard_stack vs bulky_setup": {
+   "wins": 11,
+   "battles": 13
+  },
+  "hazard_stack vs sticky_webs": {
+   "wins": 13,
+   "battles": 13
+  },
+  "bulky_setup vs sun": {
+   "wins": 13,
+   "battles": 13
+  },
+  "bulky_setup vs hazard_stack": {
+   "wins": 13,
+   "battles": 13
+  },
+  "bulky_setup vs bulky_setup": {
+   "wins": 13,
+   "battles": 13
+  },
+  "bulky_setup vs sticky_webs": {
+   "wins": 13,
+   "battles": 13
+  },
+  "sticky_webs vs sun": {
+   "wins": 8,
+   "battles": 13
+  },
+  "sticky_webs vs hazard_stack": {
+   "wins": 10,
+   "battles": 13
+  },
+  "sticky_webs vs bulky_setup": {
+   "wins": 9,
+   "battles": 13
+  },
+  "sticky_webs vs sticky_webs": {
+   "wins": 12,
+   "battles": 13
+  }
+ },
+ "losses": 25,
+ "decisions": 6185,
+ "ms_per_decision_warm": 1.3012503558107513,
+ "seconds": 23.0,
+ "port": 8004,
+ "git_commit": "4389107",
+ "timestamp": "2026-12-13T17:13:43"
+}

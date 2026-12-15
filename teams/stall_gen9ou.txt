@@ -1,0 +1,64 @@
+Chansey @ Eviolite
+Ability: Natural Cure
+Tera Type: Fairy
+Bold Nature
+EVs: 248 HP / 252 Def / 8 SpD
+IVs: 0 Atk
+- Seismic Toss
+- Soft-Boiled
+- Stealth Rock
+- Thunder Wave
+
+Alomomola @ Heavy-Duty Boots
+Ability: Regenerator
+Tera Type: Fairy
+Relaxed Nature
+EVs: 4 HP / 252 Def / 252 SpD
+IVs: 0 Spe
+- Wish
+- Protect
+- Scald
+- Flip Turn
+
+Gliscor @ Toxic Orb
+Ability: Poison Heal
+Tera Type: Water
+Impish Nature
+EVs: 244 HP / 248 Def / 16 Spe
+- Earthquake
+- Knock Off
+- Protect
+- Spikes
+
+Skeledirge @ Heavy-Duty Boots
+Ability: Unaware
+Tera Type: Fairy
+Bold Nature
+EVs: 248 HP / 252 Def / 8 SpD
+IVs: 0 Atk
+- Torch Song
+- Hex
+- Will-O-Wisp
+- Slack Off
+
+Weezing-Galar @ Rocky Helmet
+Ability: Levitate
+Tera Type: Steel
+Bold Nature
+EVs: 252 HP / 252 Def / 4 SpD
+IVs: 0 Atk
+- Strange Steam
+- Will-O-Wisp
+- Pain Split
+- Defog
+
+Clefable @ Leftovers
+Ability: Magic Guard
+Tera Type: Steel
+Calm Nature
+EVs: 252 HP / 4 Def / 252 SpD
+IVs: 0 Atk
+- Moonblast
+- Calm Mind
+- Moonlight
+- Flamethrower

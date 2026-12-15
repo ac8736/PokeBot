@@ -1,0 +1,98 @@
+{
+ "id": "elo/maxpower__heuristic",
+ "kind": "elo",
+ "agent": "maxpower",
+ "opponent": "heuristic",
+ "team_set": "heldout",
+ "mode": "sampled",
+ "n_per_pair": 13,
+ "wins": 31,
+ "battles": 208,
+ "ties": 0,
+ "win_rate": 0.14903846153846154,
+ "ci95": [
+  0.10702514787880726,
+  0.20378066174498718
+ ],
+ "avg_turns": 20.278846153846153,
+ "ms_per_decision": null,
+ "by_bot_team": {
+  "sun": 0.1346153846153846,
+  "hazard_stack": 0.038461538461538464,
+  "bulky_setup": 0.34615384615384615,
+  "sticky_webs": 0.07692307692307693
+ },
+ "pairs": {
+  "sun vs sun": {
+   "wins": 2,
+   "battles": 13
+  },
+  "sun vs hazard_stack": {
+   "wins": 5,
+   "battles": 13
+  },
+  "sun vs bulky_setup": {
+   "wins": 0,
+   "battles": 13
+  },
+  "sun vs sticky_webs": {
+   "wins": 0,
+   "battles": 13
+  },
+  "hazard_stack vs sun": {
+   "wins": 0,
+   "battles": 13
+  },
+  "hazard_stack vs hazard_stack": {
+   "wins": 1,
+   "battles": 13
+  },
+  "hazard_stack vs bulky_setup": {
+   "wins": 0,
+   "battles": 13
+  },
+  "hazard_stack vs sticky_webs": {
+   "wins": 1,
+   "battles": 13
+  },
+  "bulky_setup vs sun": {
+   "wins": 7,
+   "battles": 13
+  },
+  "bulky_setup vs hazard_stack": {
+   "wins": 11,
+   "battles": 13
+  },
+  "bulky_setup vs bulky_setup": {
+   "wins": 0,
+   "battles": 13
+  },
+  "bulky_setup vs sticky_webs": {
+   "wins": 0,
+   "battles": 13
+  },
+  "sticky_webs vs sun": {
+   "wins": 3,
+   "battles": 13
+  },
+  "sticky_webs vs hazard_stack": {
+   "wins": 1,
+   "battles": 13
+  },
+  "sticky_webs vs bulky_setup": {
+   "wins": 0,
+   "battles": 13
+  },
+  "sticky_webs vs sticky_webs": {
+   "wins": 0,
+   "battles": 13
+  }
+ },
+ "losses": 177,
+ "decisions": 0,
+ "ms_per_decision_warm": null,
+ "seconds": 17.9,
+ "port": 8003,
+ "git_commit": "4389107",
+ "timestamp": "2026-12-13T17:11:20"
+}

@@ -1,0 +1,295 @@
+{
+ "id": "cells/scratch-sparse-s2__heuristic__train__sampled",
+ "kind": "matrix",
+ "agent": "scratch-sparse-s2",
+ "opponent": "heuristic",
+ "team_set": "train",
+ "mode": "sampled",
+ "n_per_pair": 7,
+ "agent_checkpoint": "checkpoints/ppo/scratch-sparse-s2/best.pt",
+ "wins": 125,
+ "battles": 448,
+ "ties": 0,
+ "win_rate": 0.27901785714285715,
+ "ci95": [
+  0.23949775675888868,
+  0.3222955796669738
+ ],
+ "avg_turns": 37.761160714285715,
+ "ms_per_decision": 1.754139272031376,
+ "by_bot_team": {
+  "balance": 0.14285714285714285,
+  "bulky_offense": 0.32142857142857145,
+  "sample": 0.39285714285714285,
+  "weather_screens": 0.39285714285714285,
+  "hyper_offense": 0.16071428571428573,
+  "stall": 0.125,
+  "sand": 0.4107142857142857,
+  "volt_turn": 0.2857142857142857
+ },
+ "pairs": {
+  "balance vs balance": {
+   "wins": 2,
+   "battles": 7
+  },
+  "balance vs bulky_offense": {
+   "wins": 0,
+   "battles": 7
+  },
+  "balance vs sample": {
+   "wins": 1,
+   "battles": 7
+  },
+  "balance vs weather_screens": {
+   "wins": 2,
+   "battles": 7
+  },
+  "balance vs hyper_offense": {
+   "wins": 0,
+   "battles": 7
+  },
+  "balance vs stall": {
+   "wins": 2,
+   "battles": 7
+  },
+  "balance vs sand": {
+   "wins": 1,
+   "battles": 7
+  },
+  "balance vs volt_turn": {
+   "wins": 0,
+   "battles": 7
+  },
+  "bulky_offense vs balance": {
+   "wins": 4,
+   "battles": 7
+  },
+  "bulky_offense vs bulky_offense": {
+   "wins": 0,
+   "battles": 7
+  },
+  "bulky_offense vs sample": {
+   "wins": 3,
+   "battles": 7
+  },
+  "bulky_offense vs weather_screens": {
+   "wins": 2,
+   "battles": 7
+  },
+  "bulky_offense vs hyper_offense": {
+   "wins": 2,
+   "battles": 7
+  },
+  "bulky_offense vs stall": {
+   "wins": 4,
+   "battles": 7
+  },
+  "bulky_offense vs sand": {
+   "wins": 3,
+   "battles": 7
+  },
+  "bulky_offense vs volt_turn": {
+   "wins": 0,
+   "battles": 7
+  },
+  "sample vs balance": {
+   "wins": 6,
+   "battles": 7
+  },
+  "sample vs bulky_offense": {
+   "wins": 0,
+   "battles": 7
+  },
+  "sample vs sample": {
+   "wins": 1,
+   "battles": 7
+  },
+  "sample vs weather_screens": {
+   "wins": 1,
+   "battles": 7
+  },
+  "sample vs hyper_offense": {
+   "wins": 2,
+   "battles": 7
+  },
+  "sample vs stall": {
+   "wins": 6,
+   "battles": 7
+  },
+  "sample vs sand": {
+   "wins": 4,
+   "battles": 7
+  },
+  "sample vs volt_turn": {
+   "wins": 2,
+   "battles": 7
+  },
+  "weather_screens vs balance": {
+   "wins": 3,
+   "battles": 7
+  },
+  "weather_screens vs bulky_offense": {
+   "wins": 0,
+   "battles": 7
+  },
+  "weather_screens vs sample": {
+   "wins": 2,
+   "battles": 7
+  },
+  "weather_screens vs weather_screens": {
+   "wins": 3,
+   "battles": 7
+  },
+  "weather_screens vs hyper_offense": {
+   "wins": 1,
+   "battles": 7
+  },
+  "weather_screens vs stall": {
+   "wins": 7,
+   "battles": 7
+  },
+  "weather_screens vs sand": {
+   "wins": 3,
+   "battles": 7
+  },
+  "weather_screens vs volt_turn": {
+   "wins": 3,
+   "battles": 7
+  },
+  "hyper_offense vs balance": {
+   "wins": 3,
+   "battles": 7
+  },
+  "hyper_offense vs bulky_offense": {
+   "wins": 1,
+   "battles": 7
+  },
+  "hyper_offense vs sample": {
+   "wins": 0,
+   "battles": 7
+  },
+  "hyper_offense vs weather_screens": {
+   "wins": 2,
+   "battles": 7
+  },
+  "hyper_offense vs hyper_offense": {
+   "wins": 0,
+   "battles": 7
+  },
+  "hyper_offense vs stall": {
+   "wins": 2,
+   "battles": 7
+  },
+  "hyper_offense vs sand": {
+   "wins": 0,
+   "battles": 7
+  },
+  "hyper_offense vs volt_turn": {
+   "wins": 1,
+   "battles": 7
+  },
+  "stall vs balance": {
+   "wins": 3,
+   "battles": 7
+  },
+  "stall vs bulky_offense": {
+   "wins": 0,
+   "battles": 7
+  },
+  "stall vs sample": {
+   "wins": 3,
+   "battles": 7
+  },
+  "stall vs weather_screens": {
+   "wins": 1,
+   "battles": 7
+  },
+  "stall vs hyper_offense": {
+   "wins": 0,
+   "battles": 7
+  },
+  "stall vs stall": {
+   "wins": 0,
+   "battles": 7
+  },
+  "stall vs sand": {
+   "wins": 0,
+   "battles": 7
+  },
+  "stall vs volt_turn": {
+   "wins": 0,
+   "battles": 7
+  },
+  "sand vs balance": {
+   "wins": 4,
+   "battles": 7
+  },
+  "sand vs bulky_offense": {
+   "wins": 4,
+   "battles": 7
+  },
+  "sand vs sample": {
+   "wins": 3,
+   "battles": 7
+  },
+  "sand vs weather_screens": {
+   "wins": 1,
+   "battles": 7
+  },
+  "sand vs hyper_offense": {
+   "wins": 1,
+   "battles": 7
+  },
+  "sand vs stall": {
+   "wins": 3,
+   "battles": 7
+  },
+  "sand vs sand": {
+   "wins": 5,
+   "battles": 7
+  },
+  "sand vs volt_turn": {
+   "wins": 2,
+   "battles": 7
+  },
+  "volt_turn vs balance": {
+   "wins": 1,
+   "battles": 7
+  },
+  "volt_turn vs bulky_offense": {
+   "wins": 2,
+   "battles": 7
+  },
+  "volt_turn vs sample": {
+   "wins": 2,
+   "battles": 7
+  },
+  "volt_turn vs weather_screens": {
+   "wins": 3,
+   "battles": 7
+  },
+  "volt_turn vs hyper_offense": {
+   "wins": 0,
+   "battles": 7
+  },
+  "volt_turn vs stall": {
+   "wins": 4,
+   "battles": 7
+  },
+  "volt_turn vs sand": {
+   "wins": 3,
+   "battles": 7
+  },
+  "volt_turn vs volt_turn": {
+   "wins": 1,
+   "battles": 7
+  }
+ },
+ "losses": 323,
+ "decisions": 19589,
+ "ms_per_decision_warm": 1.7541167500422032,
+ "seconds": 107.7,
+ "port": 8004,
+ "git_commit": "4389107",
+ "timestamp": "2026-12-13T16:56:49"
+}

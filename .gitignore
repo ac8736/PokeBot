@@ -225,3 +225,24 @@ pokemon-showdown/
 # Behavior cloning data and checkpoints (scripts/bc/download.py, training runs)
 /data/
 /checkpoints/
+
+# Report outputs: results/ and models/ppo/ are not ignored, even files the generic
+# patterns above would catch (*.log, *.cover, ...), except the generated logs listed
+# below. These come last so they win; data/, checkpoints/ and pokemon-showdown/
+# stay ignored
+!/results/
+!/results/**
+!/models/ppo/
+!/models/ppo/**
+
+# Except check results, which are per-machine (scripts/check_all.py rewrites them every run)
+/results/checks/
+
+# And PokéChamp's raw console output (prompts and LLM replies, large), kept only to debug a hung run
+/results/pokechamp/logs/
+
+# Generated logs, kept on disk only: overnight.py's folder (status, plan, server consoles),
+# eval_matrix.py's worker logs and PokéChamp's per-battle console logs (its JSONL stays)
+/results/overnight/
+/results/*/logs/
+/results/pokechamp/serve/*.log

@@ -1,0 +1,64 @@
+Deoxys-Speed @ Focus Sash
+Ability: Pressure
+Tera Type: Ghost
+Timid Nature
+EVs: 252 HP / 4 SpA / 252 Spe
+IVs: 0 Atk
+- Spikes
+- Stealth Rock
+- Taunt
+- Psycho Boost
+
+Forretress @ Rocky Helmet
+Ability: Sturdy
+Tera Type: Water
+Relaxed Nature
+EVs: 252 HP / 252 Def / 4 SpD
+IVs: 0 Spe
+- Spikes
+- Toxic Spikes
+- Rapid Spin
+- Volt Switch
+
+Iron Moth @ Heavy-Duty Boots
+Ability: Quark Drive
+Tera Type: Grass
+Timid Nature
+EVs: 4 Def / 252 SpA / 252 Spe
+IVs: 0 Atk
+- Fiery Dance
+- Sludge Wave
+- Toxic Spikes
+- U-turn
+
+Ting-Lu @ Leftovers
+Ability: Vessel of Ruin
+Tera Type: Poison
+Impish Nature
+EVs: 252 HP / 4 Atk / 252 Def
+- Spikes
+- Earthquake
+- Whirlwind
+- Ruination
+
+Gholdengo @ Leftovers
+Ability: Good as Gold
+Tera Type: Water
+Bold Nature
+EVs: 252 HP / 156 Def / 100 Spe
+IVs: 0 Atk
+- Make It Rain
+- Shadow Ball
+- Thunder Wave
+- Recover
+
+Dragapult @ Heavy-Duty Boots
+Ability: Infiltrator
+Tera Type: Fairy
+Timid Nature
+EVs: 4 Def / 252 SpA / 252 Spe
+IVs: 0 Atk
+- Will-O-Wisp
+- Hex
+- Draco Meteor
+- U-turn
